@@ -418,11 +418,28 @@ var sel=$('rm');
 function lm(t,ok){var e=$('lmsg');e.textContent=t||'';e.className='lmsg'+(ok?' ok':'')}
 // ---- data ----
 async function refresh(){
-  var p=await sb.from('profiles').select('*').eq('id',me.id).maybeSingle();prof=p.data;
-  var s=await sb.from('settings').select('*');applySettings(s.data);
-  var l=await sb.from('licenses').select('*').order('made_at',{ascending:false}).limit(1000);lic=l.data||[];
-  var b=await sb.from('bills').select('*').order('created_at',{ascending:false});bills=b.data||[];
-  if(isAdmin()){var a=await sb.from('profiles').select('*').order('created_at');P=a.data||[];pmap={};P.forEach(function(u){pmap[u.id]=u.full_name||u.email});AB=bills;var y=await sb.from('payments').select('*').order('created_at',{ascending:false}).limit(500);PY=y.data||[]}
+  if(!me)return;
+  var uid=me.id;
+  var p=await sb.from('profiles').select('*').eq('id',uid).maybeSingle();
+  if(!me||me.id!==uid)return;
+  prof=p.data;
+  var s=await sb.from('settings').select('*');
+  if(!me||me.id!==uid)return;
+  applySettings(s.data);
+  var l=await sb.from('licenses').select('*').order('made_at',{ascending:false}).limit(1000);
+  if(!me||me.id!==uid)return;
+  lic=l.data||[];
+  var b=await sb.from('bills').select('*').order('created_at',{ascending:false});
+  if(!me||me.id!==uid)return;
+  bills=b.data||[];
+  if(isAdmin()){
+    var a=await sb.from('profiles').select('*').order('created_at');
+    if(!me||me.id!==uid)return;
+    P=a.data||[];pmap={};P.forEach(function(u){pmap[u.id]=u.full_name||u.email});AB=bills;
+    var y=await sb.from('payments').select('*').order('created_at',{ascending:false}).limit(500);
+    if(!me||me.id!==uid)return;
+    PY=y.data||[];
+  }
   syncRoleUI();
   fillFor();
   drawBlk();drawReg(sel.value||today().slice(0,7));if(isAdmin())drawAdmin();
@@ -600,17 +617,61 @@ $('lb').onclick=async function(){var email=$('lu').value.trim(),pw=$('lp').value
 function setWm(u){var t='ON PROGRESS';
   var svg='<svg xmlns="http://www.w3.org/2000/svg" width="380" height="230"><text x="190" y="115" transform="rotate(-28 190 115)" text-anchor="middle" font-family="Arial" font-size="24" font-weight="700" fill="#14202e" fill-opacity="0.2">'+t+'</text></svg>';
   $('wm').style.backgroundImage='url("data:image/svg+xml,'+encodeURIComponent(svg)+'")'}
+var signingOut=false;
+function clearAuthStorage(){
+  [window.localStorage,window.sessionStorage].forEach(function(st){
+    try{
+      if(!st)return;
+      var rm=[];
+      for(var i=0;i<st.length;i++){var k=st.key(i);if(k&&/^sb-.*-auth-token/i.test(k))rm.push(k)}
+      rm.forEach(function(k){st.removeItem(k)});
+    }catch(e){}
+  });
+}
+function withTimeout(p,ms){
+  return new Promise(function(resolve){
+    var done=false,t=setTimeout(function(){if(!done){done=true;resolve(null)}},ms);
+    Promise.resolve(p).then(function(v){if(!done){done=true;clearTimeout(t);resolve(v)}},function(){if(!done){done=true;clearTimeout(t);resolve(null)}});
+  });
+}
+async function doSignOut(msg){
+  if(signingOut)return;
+  signingOut=true;
+  var btn=$('out');if(btn){btn.disabled=true;btn.textContent='Signing out…'}
+  clearTimeout(it);
+  try{
+    if(navigator.onLine!==false)await withTimeout(sb.auth.signOut({scope:'global'}),1500);
+    await withTimeout(sb.auth.signOut({scope:'local'}),500);
+  }catch(e){}
+  clearAuthStorage();
+  leave();
+  if(msg)lm(msg);
+  if(btn){btn.disabled=false;btn.textContent='Sign out'}
+  signingOut=false;
+  window.scrollTo(0,0);
+}
 async function begin(user){me=user;paidOrder=null;await refresh();
-  if(!prof){lm('Your profile could not be loaded. Please sign in again.');await sb.auth.signOut();return}
+  if(!me||me.id!==user.id||signingOut)return;
+  if(!prof){await doSignOut('Your profile could not be loaded. Please sign in again.');return}
   syncRoleUI();
   $('lp').value='';setWm(me.email);document.body.classList.add('in');
   if(location.hash.indexOf('access_token')>-1)history.replaceState(null,'',location.pathname+location.search);
   fit();idle()}
-function leave(){if(activePayCancel){var c=activePayCancel;activePayCancel=null;c()}me=null;prof=null;lic=[];bills=[];paidOrder=null;$('ready').textContent='';document.body.classList.remove('in','av');setMode('in')}
+function leave(){
+  clearTimeout(it);
+  if(activePayCancel){var c=activePayCancel;activePayCancel=null;try{c()}catch(e){}}
+  me=null;prof=null;lic=[];bills=[];P=[];AB=[];PY=[];pmap={};paidOrder=null;
+  $('who').textContent='';$('admBtn').style.display='none';$('save').style.display='none';$('fsFor').style.display='none';$('forU').value='';
+  $('blk').style.display='none';$('msg').textContent='';$('ready').textContent='';$('am').textContent='';$('lp').value='';
+  $('rb').innerHTML='';$('ub').innerHTML='';$('bb').innerHTML='';$('mb').innerHTML='';$('cards').innerHTML='';
+  document.body.classList.remove('in','av');
+  setMode('in');
+}
 sb.auth.onAuthStateChange(function(ev,s){setTimeout(function(){
+  if(signingOut)return;
   if(s&&s.user){if(!me||me.id!==s.user.id)begin(s.user)}else if(me){leave()}},0)});
-$('out').onclick=function(){sb.auth.signOut()};
-var it;function idle(){clearTimeout(it);if(me)it=setTimeout(function(){sb.auth.signOut()},15*60000)}
+$('out').onclick=function(){doSignOut()};
+var it;function idle(){clearTimeout(it);if(me)it=setTimeout(function(){doSignOut('Signed out after 15 minutes of inactivity.')},15*60000)}
 ['click','keydown','touchstart','mousemove'].forEach(function(n){document.addEventListener(n,function(){if(me)idle()})});
 function start(){var l=document.querySelector('.logo');if(l)$('lg').src=l.src}
 // screenshot deterrents (these slow people down; they cannot fully stop a screenshot)
