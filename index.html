@@ -114,7 +114,32 @@ body:not(.in) .app{display:none}body.in #login{display:none}
 .adm h3{font-size:15px;margin:20px 0 8px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
 .card{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px}.card span{font-size:12px;color:var(--mute)}.card b{display:block;font-size:22px;margin-top:2px}
-.pill{padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600}.pill.ok{background:rgba(60,200,120,.18);color:#6ee7a0}.pill.bad{background:rgba(255,90,90,.18);color:#ff9b9b}
+.pill{padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;display:inline-block;white-space:nowrap}.pill.ok{background:rgba(60,200,120,.18);color:#6ee7a0}.pill.bad{background:rgba(255,90,90,.18);color:#ff9b9b}.pill.warn{background:rgba(245,184,46,.18);color:#ffd166}.pill.info{background:rgba(61,165,230,.18);color:#7cc8f8}
+.dl-ready{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}.dl-ready .save-link{display:inline-block;padding:6px 10px;border-radius:6px;background:rgba(61,165,230,.15);border:1px solid var(--accent);color:var(--accent);text-decoration:none;font-weight:600;font-size:12px}.dl-ready .share-btn{padding:6px 10px;font-size:12px}
+.ubcard{background:linear-gradient(180deg,#15202b 0%,#101822 100%);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:10px 0 18px;box-shadow:0 12px 30px rgba(0,0,0,.32)}
+.ubcard-top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;padding:16px 18px;background:linear-gradient(135deg,rgba(26,104,163,.45),rgba(77,180,240,.16));border-bottom:1px solid var(--line)}
+.ubcard-top label{margin:0;min-width:220px;flex:1 1 220px;color:#cfe2f2}
+.ubcard-top .ubm{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#d6ecff;background:rgba(15,22,30,.45);border:1px solid rgba(124,200,248,.35);padding:6px 11px;border-radius:99px;white-space:nowrap}
+.ubcard-body{padding:18px}
+.ub-empty{text-align:center;color:var(--mute);font-size:13px;padding:18px 10px;border:1px dashed var(--line);border-radius:10px}
+.ub-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.ub-id{display:flex;align-items:center;gap:12px;min-width:0}
+.ub-av{width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,#4db4f0,#1a68a3);color:#fff;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;flex:none;box-shadow:0 4px 12px rgba(26,104,163,.4)}
+.ub-name{font-size:17px;font-weight:700;color:var(--ink);line-height:1.2}
+.ub-email{font-size:12px;color:var(--mute);word-break:break-all}
+.ub-tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ub-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.ub-stat{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+.ub-stat span{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
+.ub-stat b{display:block;font-size:18px;margin-top:3px;color:var(--ink)}
+.ub-stat.ok{border-color:rgba(110,231,160,.35);background:rgba(60,200,120,.08)}.ub-stat.ok b{color:#6ee7a0}
+.ub-stat.due{border-color:rgba(245,184,46,.45);background:rgba(245,184,46,.1)}.ub-stat.due b{color:#ffd166}
+.ub-list{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
+.ub-list table{font-size:12px}.ub-list th{font-size:11px;text-transform:uppercase;letter-spacing:.03em;background:rgba(255,255,255,.03)}
+.ub-more{padding:8px 10px;font-size:12px;color:var(--mute);text-align:center;background:rgba(255,255,255,.02)}
+.ubcard-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 18px;background:rgba(15,22,30,.55);border-top:1px solid var(--line)}
+.ubcard-foot .hint{margin:0;flex:1 1 200px}
+@media (max-width:600px){.ub-stats{grid-template-columns:1fr}}
 td small{color:var(--mute)}td button{margin-right:4px}
 body.av .app{display:block}body.av form#f,body.av #fit,body.av #reg{display:none}body:not(.av) #adm{display:none}
 #pw{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(5,10,15,.78);padding:20px}
@@ -244,8 +269,19 @@ body.av .app{display:block}body.av form#f,body.av #fit,body.av #reg{display:none
 <section class="reg adm" id="adm"><div class="admtop"><h2>Admin dashboard</h2><button type="button" class="alt" id="backLic">&larr; Back to licenses</button></div>
 <div class="cards" id="cards"></div>
 <h3>Licenses per month</h3><div class="tw"><table><thead><tr><th>Month</th><th>Licenses</th><th>Revenue (TZS)</th></tr></thead><tbody id="mb"></tbody></table></div>
-<h3>Report month<span id="rmlbl" style="font-weight:400;color:var(--mute)"></span></h3><div class="regbar"><label>Month<select id="arm"></select></label><button type="button" class="alt" id="arimg">Download monthly report (image)</button></div>
-<h3>User bill<span style="font-weight:400;color:var(--mute)"> — pick one user and download their bill for the month above</span></h3><div class="regbar"><label>User<select id="aru"></select></label><button type="button" id="aubill">Download user bill (image)</button></div>
+<h3>Report month<span id="rmlbl" style="font-weight:400;color:var(--mute)"></span></h3><div class="regbar"><label>Month<select id="arm"></select></label><button type="button" class="alt" id="arimg">Download monthly report (image)</button></div><p class="hint" id="arReady"></p>
+<h3>User bill<span style="font-weight:400;color:var(--mute)"> — preview and download a user's bill card for the selected month</span></h3>
+<div class="ubcard" id="ubCard">
+  <div class="ubcard-top">
+    <label>User<select id="aru"></select></label>
+    <span class="ubm" id="ubMonth"></span>
+  </div>
+  <div class="ubcard-body" id="ubCardBody"><div class="ub-empty">Select a user above to preview their monthly bill card.</div></div>
+  <div class="ubcard-foot">
+    <div class="hint" id="ubReady"></div>
+    <button type="button" id="aubill">Download bill card (image)</button>
+  </div>
+</div>
 <h3>Users</h3><div class="tw"><table><thead><tr><th>Name / email</th><th>Role</th><th>Status</th><th>Licenses</th><th>Paid licenses</th><th>Paid (TZS)</th><th>Pay at month end</th><th>Owes (TZS)</th><th></th></tr></thead><tbody id="ub"></tbody></table></div>
 <h3>Payments</h3><div class="tw"><table><thead><tr><th>Date</th><th>User</th><th>License no.</th><th>Amount (TZS)</th><th>Status</th><th>Phone</th><th></th></tr></thead><tbody id="bb"></tbody></table></div>
 <h3>Price</h3><div class="regbar"><label>Price per license (TZS)<input id="pp" type="number" min="0"></label><button type="button" id="ps">Save price</button></div>
@@ -330,26 +366,47 @@ function fname(ext){
   var n=(val('no')||'license').replace(/[^A-Za-z0-9._-]+/g,'_');
   return 'Business-License-'+n+'.'+ext;
 }
+var lastBlobUrls={};
 function isMobile(){return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
-function anchor(url,name){var a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},500)}
-function deliver(blob,name){
-  var url=URL.createObjectURL(blob),ready=document.getElementById('ready');
-  ready.innerHTML='Ready: <a href="'+url+'" download="'+esc(name)+'">tap here to save '+esc(name)+'</a>';
+function isIOS(){return /iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
+function isStandalone(){return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true}
+function anchor(url,name){var a=document.createElement('a');a.href=url;a.download=name;a.rel='noopener';a.style.display='none';document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},1500)}
+function deliver(blob,name,targetId){
+  var tid=targetId||'ready',ready=document.getElementById(tid);
+  if(lastBlobUrls[tid]){try{URL.revokeObjectURL(lastBlobUrls[tid])}catch(e){}delete lastBlobUrls[tid]}
+  var url=URL.createObjectURL(blob);
+  lastBlobUrls[tid]=url;
   var file;try{file=new File([blob],name,{type:blob.type})}catch(e){}
-  if(isMobile()&&file&&navigator.canShare&&navigator.canShare({files:[file]})){
-    return navigator.share({files:[file],title:name}).catch(function(e){
-      if(e&&e.name==='AbortError')return;
-      anchor(url,name); // sharing blocked: fall back to a normal download
+  var canShare=!!(file&&navigator.canShare&&navigator.canShare({files:[file]}));
+  var saveLabel=isMobile()?'Save to Files':'Save file';
+  if(ready){
+    ready.innerHTML='<span class="dl-ready"><a class="save-link" href="'+url+'" download="'+esc(name)+'">'+saveLabel+': '+esc(name)+'</a>'+(canShare?' <button type="button" class="alt share-btn">Share</button>':'')+'</span>';
+    if(canShare){
+      var sbBtn=ready.querySelector('.share-btn');
+      if(sbBtn)sbBtn.onclick=function(){
+        navigator.share({files:[file],title:name}).catch(function(e){if(e&&e.name!=='AbortError')anchor(url,name)});
+      };
+    }
+  }
+  // On iOS installed Home Screen apps, silent <a download> can trap the user in a PDF view,
+  // so use the native Share Sheet ("Save to Files") with a one-tap fallback button.
+  if(isIOS()&&isStandalone()&&canShare){
+    return navigator.share({files:[file],title:name}).then(function(){return'shared'}).catch(function(e){
+      if(e&&e.name==='AbortError')return'cancelled';
+      if(ready){var sbBtn2=ready.querySelector('.share-btn');if(sbBtn2)sbBtn2.textContent='Tap to Save to Files'}
+      return'prompt';
     });
   }
+  // Android (installed PWA & browser), desktop, and iOS Safari push directly to Files / Downloads.
   anchor(url,name);
+  return Promise.resolve('downloaded');
 }
 function busy(on,txt){
   ['dlpdf','dlpng'].forEach(function(id){document.getElementById(id).disabled=on});
   document.getElementById('msg').textContent=txt||'';
 }
 function run(kind){
-  var snap=readSnap(),gateInfo=null;
+  var snap=readSnap(),gateInfo=null,deliverMode='downloaded';
   busy(true,'Preparing your license…');
   document.getElementById('ready').textContent='';
   gate(snap).then(function(info){gateInfo=info;return doSave(info)}).then(function(){
@@ -360,17 +417,19 @@ function run(kind){
   }).then(function(canvas){
     if(kind==='png'){
       return new Promise(function(ok,no){canvas.toBlob(function(b){b?ok(b):no(new Error('Image failed'))},'image/png')})
-        .then(function(b){return deliver(b,fname('png'))});
+        .then(function(b){return deliver(b,fname('png'),'ready')});
     }
     return loadLib(JSPDF).then(function(){
       var pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true});
       pdf.addImage(canvas.toDataURL('image/jpeg',0.96),'JPEG',0,0,210,297,undefined,'FAST');
-      return deliver(pdf.output('blob'),fname('pdf'));
+      return deliver(pdf.output('blob'),fname('pdf'),'ready');
     });
-  }).then(function(){
-    var done='Done. Your license was downloaded with the full design.';
-    if(gateInfo&&gateInfo.mode==='pay_later')done=gateInfo.existing?'Done. Your license was downloaded (already counted on your monthly record).':'Done. Your license was downloaded and counted on your monthly record (TZS '+fmt(cfg.later)+').';
-    else if(gateInfo&&gateInfo.mode==='paid')done=gateInfo.existing?'Done. Your license was downloaded.':'Done. Payment confirmed and your license was downloaded.';
+  }).then(function(dm){
+    deliverMode=dm||'downloaded';
+    var fileNote=deliverMode==='prompt'?' Tap "Tap to Save to Files" below.':(deliverMode==='cancelled'?' Ready below if you still want to save it.':(deliverMode==='shared'?' Saved / shared.':(isMobile()?(kind==='pdf'?' PDF saved to your Files (Downloads) folder.':' Image saved to your Files (Downloads) folder.'):'')));
+    var done='Done.'+(fileNote||' Your license was downloaded with the full design.');
+    if(gateInfo&&gateInfo.mode==='pay_later')done=gateInfo.existing?'Done. Already counted on your monthly record.'+fileNote:'Done. Counted on your monthly record (TZS '+fmt(cfg.later)+').'+fileNote;
+    else if(gateInfo&&gateInfo.mode==='paid')done=gateInfo.existing?'Done.'+(fileNote||' Your license was downloaded.'):'Done. Payment confirmed.'+(fileNote||' Your license was downloaded.');
     busy(false,done);
   }).catch(function(e){
     var txt=e&&e.message?e.message:String(e||'Download failed.');
@@ -550,46 +609,199 @@ $('arimg').onclick=async function(){
     await loadLib(H2C);
     var canvas=await html2canvas(host.firstChild,{scale:2,backgroundColor:'#ffffff'});
     host.remove();
-    var a=document.createElement('a');a.href=canvas.toDataURL('image/png');a.download='Monthly-Report-'+ym+'.png';a.click();
+    var mblob=await new Promise(function(r){canvas.toBlob(r,'image/png')});
+    await deliver(mblob,'Monthly-Report-'+ym+'.png','arReady');
   }catch(e){$('am').textContent='Could not make the image: '+(e.message||e)}
   btn.disabled=false;btn.textContent='Download monthly report (image)'};
+function initials(s){var p=String(s||'U').trim().split(/\s+/);return ((p[0]||'')[0]+(p.length>1?(p[p.length-1]||'')[0]:(p[0]||'')[1]||'')).toUpperCase()||'U'}
+function computeBillData(uid,ym){
+  var u=null;P.forEach(function(x){if(x.id===uid)u=x});
+  if(!u)return null;
+  var rows=lic.filter(function(r){return r.user_id===uid&&mk(r.made_at)===ym}).sort(function(a,b){return new Date(a.made_at)-new Date(b.made_at)});
+  var tot=0,paid=0,settledCount=0,unpaidCount=0,paidCount=0,items=[];
+  var adm=isOwnerUser(u);
+  rows.forEach(function(r){
+    var owed=Number(r.owed)||0,st,amt,cls;
+    if(owed>0&&!r.settled){st='Unpaid';cls='bad';amt=owed;tot+=owed;unpaidCount++}
+    else if(owed>0){st='Settled';cls='info';amt=owed;paid+=owed;settledCount++}
+    else if(adm){st='Admin (free)';cls='ok';amt=0;paidCount++}
+    else{st='Paid';cls='ok';amt=Number(cfg.price)||0;paid+=amt;paidCount++}
+    items.push({r:r,st:st,cls:cls,amt:amt});
+  });
+  var badge,plan,rate;
+  if(adm){badge={txt:'ADMIN · EXEMPT',bg:'rgba(255,255,255,0.2)',fg:'#ffffff',cls:'info'};plan='Administrator';rate='Free (exempt)'}
+  else if(u.pay_later){plan='Pay at month end';rate='TZS '+fmt(cfg.later)+' / license'}
+  else{plan='Pay per license';rate='TZS '+fmt(cfg.price)+' / license'}
+  if(!badge){
+    if(!rows.length)badge={txt:'NO LICENSES',bg:'#eef2f6',fg:'#475467',cls:'info'};
+    else if(tot>0)badge={txt:'BALANCE DUE',bg:'#f5b82e',fg:'#14202e',cls:'warn'};
+    else if(settledCount>0)badge={txt:'SETTLED',bg:'#d1fadf',fg:'#065f46',cls:'info'};
+    else badge={txt:'PAID IN FULL',bg:'#d1fadf',fg:'#065f46',cls:'ok'};
+  }
+  var ref='BILL-'+ym.replace('-','')+'-'+String(u.id||'0000').replace(/[^a-z0-9]/gi,'').slice(0,6).toUpperCase();
+  return{u:u,ym:ym,rows:rows,items:items,tot:tot,paid:paid,subtotal:paid+tot,unpaidCount:unpaidCount,settledCount:settledCount,paidCount:paidCount,adm:adm,badge:badge,plan:plan,rate:rate,ref:ref};
+}
+function renderBillCard(){
+  var body=$('ubCardBody'),ml=$('ubMonth'),btn=$('aubill'),ym=$('arm').value||today().slice(0,7);
+  if(ml)ml.textContent=mlabel(ym);
+  if(!body)return;
+  var uid=$('aru').value;
+  if(!uid){body.innerHTML='<div class="ub-empty">Select a user above to preview their monthly bill card.</div>';if(btn)btn.disabled=true;return}
+  var d=computeBillData(uid,ym);
+  if(!d){body.innerHTML='<div class="ub-empty">User not found.</div>';if(btn)btn.disabled=true;return}
+  if(btn)btn.disabled=!d.rows.length;
+  var name=d.u.full_name||d.u.email||'User';
+  var statCls=d.tot>0?'due':'ok';
+  var html='<div class="ub-head">'+
+    '<div class="ub-id"><div class="ub-av">'+esc(initials(name))+'</div><div><div class="ub-name">'+esc(name)+'</div><div class="ub-email">'+esc(d.u.email||'')+'</div></div></div>'+
+    '<div class="ub-tags"><span class="pill info">'+esc(d.plan)+'</span><span class="pill '+d.badge.cls+'">'+esc(d.badge.txt)+'</span></div>'+
+  '</div>'+
+  '<div class="ub-stats">'+
+    '<div class="ub-stat"><span>Licenses</span><b>'+d.rows.length+'</b></div>'+
+    '<div class="ub-stat ok"><span>Paid / Settled</span><b>TZS '+fmt(d.paid)+'</b></div>'+
+    '<div class="ub-stat '+statCls+'"><span>Amount to pay</span><b>TZS '+fmt(d.tot)+'</b></div>'+
+  '</div>';
+  if(!d.rows.length){
+    html+='<div class="ub-empty">No licenses recorded for '+esc(name)+' in '+mlabel(ym)+'.</div>';
+  }else{
+    var shown=d.items.slice(0,5),more=d.items.length-shown.length;
+    html+='<div class="ub-list"><div class="tw"><table><thead><tr><th>#</th><th>License no.</th><th>Holder</th><th>Business</th><th>Amount</th><th>Status</th></tr></thead><tbody>'+
+      shown.map(function(it,i){return '<tr><td>'+(i+1)+'</td><td>'+esc(it.r.license_no)+'</td><td>'+esc(it.r.owner)+'</td><td>'+esc(it.r.biz)+'</td><td>'+fmt(it.amt)+'</td><td><span class="pill '+it.cls+'">'+esc(it.st)+'</span></td></tr>'}).join('')+
+      '</tbody></table></div>'+(more>0?'<div class="ub-more">+ '+more+' more license'+(more===1?'':'s')+' included in downloaded bill image</div>':'')+'</div>';
+  }
+  body.innerHTML=html;
+}
+function buildBillCardHtml(d){
+  var name=d.u.full_name||d.u.email||'User';
+  var pillCss=function(st){
+    if(st==='Unpaid')return 'background:#fdecec;color:#b42318;border:1px solid #f7c7c7';
+    if(st==='Settled')return 'background:#e6f4fb;color:#0b5e8f;border:1px solid #bae0f5';
+    if(st==='Admin (free)')return 'background:#eef2f6;color:#344054;border:1px solid #d5dce5';
+    return 'background:#e7f8ee;color:#067647;border:1px solid #b5e7ca';
+  };
+  var rowsHtml=d.items.map(function(it,i){
+    var bg=i%2?'#f8fbfd':'#ffffff';
+    var td='padding:10px 8px;vertical-align:middle;border-bottom:1px solid #e6edf3;color:#1d2b39;font-size:13px';
+    return '<tr style="background:'+bg+'">'+
+      '<td style="'+td+';color:#64748b;width:32px">'+(i+1)+'</td>'+
+      '<td style="'+td+';font-family:monospace;font-size:12px;color:#0f3e63">'+esc(it.r.license_no)+'</td>'+
+      '<td style="'+td+';font-weight:600">'+esc(it.r.owner)+'</td>'+
+      '<td style="'+td+';color:#475467">'+esc(it.r.biz)+'</td>'+
+      '<td style="'+td+';color:#475467;white-space:nowrap">'+esc(it.r.issue||'')+'</td>'+
+      '<td style="'+td+';text-align:right;font-weight:700;white-space:nowrap">'+fmt(it.amt)+'</td>'+
+      '<td style="'+td+';text-align:center;white-space:nowrap"><span style="display:inline-block;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700;'+pillCss(it.st)+'">'+esc(it.st)+'</span></td>'+
+    '</tr>';
+  }).join('');
+  var totBg=d.tot>0?'#14202e':'#067647';
+  var dueCardBg=d.tot>0?'#fff8e6':'#ecfdf3';
+  var dueCardBorder=d.tot>0?'#f5c95c':'#a6f4c5';
+  var dueCardInk=d.tot>0?'#9a6700':'#067647';
+  var logoSvg='<svg width="34" height="34" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">'+
+    '<path d="M160 96h160l56 56v240a24 24 0 0 1-24 24H160a24 24 0 0 1-24-24V120a24 24 0 0 1 24-24z" fill="#ffffff"/>'+
+    '<path d="M320 96v40a16 16 0 0 0 16 16h40z" fill="#cfe6f6"/>'+
+    '<rect x="172" y="184" width="150" height="16" rx="8" fill="#9db9cc"/>'+
+    '<rect x="172" y="224" width="110" height="16" rx="8" fill="#c3d6e3"/>'+
+    '<rect x="172" y="264" width="130" height="16" rx="8" fill="#c3d6e3"/>'+
+    '<circle cx="330" cy="340" r="82" fill="#f5b82e" stroke="#ffffff" stroke-width="12"/>'+
+    '<path d="M292 342l28 28 52-58" fill="none" stroke="#ffffff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>'+
+  '</svg>';
+  return '<div style="font-family:Arial,Helvetica,sans-serif;background:#eef3f8;padding:28px;width:900px;box-sizing:border-box">'+
+    '<div style="background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #d5e1ec;box-shadow:0 12px 30px rgba(20,32,46,0.12)">'+
+      '<div style="background:linear-gradient(135deg,#1a68a3 0%,#2889cf 58%,#4db4f0 100%);padding:26px 32px;color:#ffffff;display:flex;justify-content:space-between;align-items:center">'+
+        '<div style="display:flex;align-items:center;gap:14px">'+
+          '<div style="width:54px;height:54px;border-radius:14px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.32);display:flex;align-items:center;justify-content:center">'+logoSvg+'</div>'+
+          '<div>'+
+            '<div style="font-size:11px;font-weight:700;letter-spacing:1.4px;opacity:0.88">BUSINESS LICENSE SYSTEM</div>'+
+            '<div style="font-size:24px;font-weight:800;line-height:1.18;margin-top:2px">Monthly Bill Card</div>'+
+            '<div style="font-size:13px;opacity:0.92;margin-top:3px">Billing period: <b>'+mlabel(d.ym)+'</b></div>'+
+          '</div>'+
+        '</div>'+
+        '<div style="text-align:right">'+
+          '<div style="display:inline-block;padding:6px 14px;border-radius:99px;font-size:12px;font-weight:800;letter-spacing:0.6px;background:'+d.badge.bg+';color:'+d.badge.fg+'">'+esc(d.badge.txt)+'</div>'+
+          '<div style="font-size:12px;opacity:0.9;margin-top:8px">Ref: <b>'+esc(d.ref)+'</b></div>'+
+          '<div style="font-size:12px;opacity:0.85;margin-top:2px">Date: '+today()+'</div>'+
+        '</div>'+
+      '</div>'+
+      '<div style="padding:20px 32px;background:#f8fbfd;border-bottom:1px solid #e3ebf2;display:flex;justify-content:space-between;align-items:center;gap:20px">'+
+        '<div style="display:flex;align-items:center;gap:12px">'+
+          '<div style="width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,#4db4f0,#1a68a3);color:#ffffff;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center">'+esc(initials(name))+'</div>'+
+          '<div>'+
+            '<div style="font-size:11px;font-weight:700;color:#64748b;letter-spacing:0.8px">BILLED TO</div>'+
+            '<div style="font-size:18px;font-weight:800;color:#14202e;margin-top:1px">'+esc(name)+'</div>'+
+            '<div style="font-size:13px;color:#5b6b7c">'+esc(d.u.email||'')+'</div>'+
+          '</div>'+
+        '</div>'+
+        '<div style="text-align:right">'+
+          '<div style="font-size:11px;font-weight:700;color:#64748b;letter-spacing:0.8px">ACCOUNT PLAN</div>'+
+          '<div style="font-size:15px;font-weight:700;color:#14202e;margin-top:2px">'+esc(d.plan)+'</div>'+
+          '<div style="font-size:13px;color:#5b6b7c;margin-top:1px">'+esc(d.rate)+'</div>'+
+        '</div>'+
+      '</div>'+
+      '<div style="padding:20px 32px 6px;display:flex;gap:14px">'+
+        '<div style="flex:1;background:#f8fbfd;border:1px solid #dce6f0;border-radius:12px;padding:14px 16px">'+
+          '<div style="font-size:11px;font-weight:700;color:#64748b;letter-spacing:0.6px">LICENSES</div>'+
+          '<div style="font-size:24px;font-weight:800;color:#14202e;margin-top:4px">'+d.rows.length+'</div>'+
+        '</div>'+
+        '<div style="flex:1;background:#ecfdf3;border:1px solid #a6f4c5;border-radius:12px;padding:14px 16px">'+
+          '<div style="font-size:11px;font-weight:700;color:#067647;letter-spacing:0.6px">PAID / SETTLED</div>'+
+          '<div style="font-size:22px;font-weight:800;color:#067647;margin-top:4px">TZS '+fmt(d.paid)+'</div>'+
+        '</div>'+
+        '<div style="flex:1;background:'+dueCardBg+';border:1px solid '+dueCardBorder+';border-radius:12px;padding:14px 16px">'+
+          '<div style="font-size:11px;font-weight:700;color:'+dueCardInk+';letter-spacing:0.6px">AMOUNT TO PAY</div>'+
+          '<div style="font-size:22px;font-weight:800;color:'+dueCardInk+';margin-top:4px">TZS '+fmt(d.tot)+'</div>'+
+        '</div>'+
+      '</div>'+
+      '<div style="padding:18px 32px 8px">'+
+        '<table style="width:100%;border-collapse:collapse;border:1px solid #e3ebf2;border-radius:10px;overflow:hidden">'+
+          '<thead><tr style="background:#f1f6fa;text-align:left;font-size:11px;font-weight:700;color:#475467;letter-spacing:0.5px">'+
+            '<th style="padding:10px 8px;border-bottom:1px solid #d5e1ec">#</th>'+
+            '<th style="padding:10px 8px;border-bottom:1px solid #d5e1ec">LICENSE NO.</th>'+
+            '<th style="padding:10px 8px;border-bottom:1px solid #d5e1ec">NAME</th>'+
+            '<th style="padding:10px 8px;border-bottom:1px solid #d5e1ec">BUSINESS</th>'+
+            '<th style="padding:10px 8px;border-bottom:1px solid #d5e1ec">ISSUED</th>'+
+            '<th style="padding:10px 8px;border-bottom:1px solid #d5e1ec;text-align:right">AMOUNT (TZS)</th>'+
+            '<th style="padding:10px 8px;border-bottom:1px solid #d5e1ec;text-align:center">STATUS</th>'+
+          '</tr></thead>'+
+          '<tbody>'+rowsHtml+'</tbody>'+
+        '</table>'+
+      '</div>'+
+      '<div style="padding:14px 32px 24px;display:flex;justify-content:flex-end">'+
+        '<div style="width:340px">'+
+          '<div style="display:flex;justify-content:space-between;font-size:13px;color:#475467;padding:5px 4px"><span>Total ('+d.rows.length+' license'+(d.rows.length===1?'':'s')+')</span><span style="font-weight:700;color:#14202e">TZS '+fmt(d.subtotal)+'</span></div>'+
+          '<div style="display:flex;justify-content:space-between;font-size:13px;color:#067647;padding:5px 4px;margin-bottom:8px"><span>Already paid / settled</span><span style="font-weight:700">TZS '+fmt(d.paid)+'</span></div>'+
+          '<div style="background:'+totBg+';color:#ffffff;border-radius:10px;padding:13px 16px;display:flex;justify-content:space-between;align-items:center">'+
+            '<span style="font-size:12px;font-weight:700;letter-spacing:0.6px">AMOUNT TO PAY</span>'+
+            '<span style="font-size:20px;font-weight:800">TZS '+fmt(d.tot)+'</span>'+
+          '</div>'+
+        '</div>'+
+      '</div>'+
+      '<div style="padding:14px 32px;background:#f8fbfd;border-top:1px solid #e3ebf2;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#64748b">'+
+        '<span>Generated by Business License System'+(d.tot>0?' &middot; Please clear this balance at the end of the month.':'')+'</span>'+
+        '<span style="font-weight:700;color:#1a68a3">Thank you for your business</span>'+
+      '</div>'+
+    '</div>'+
+  '</div>';
+}
 function fillAru(){var el=$('aru'),keep=el.value,ym=$('arm').value||today().slice(0,7),n={};
   lic.forEach(function(r){if(mk(r.made_at)===ym)n[r.user_id]=(n[r.user_id]||0)+1});
   el.innerHTML='<option value="">Select a user…</option>'+P.map(function(u){return '<option value="'+u.id+'">'+esc(u.full_name||u.email)+' ('+(n[u.id]||0)+')</option>'}).join('');
-  if(keep)el.value=keep}
+  if(keep)el.value=keep;
+  renderBillCard()}
+$('aru').onchange=function(){var r=$('ubReady');if(r)r.textContent='';renderBillCard()};
 async function userBill(uid){
-  var m=$('am'),ym=$('arm').value||today().slice(0,7),u=null;
-  P.forEach(function(x){if(x.id===uid)u=x});
-  if(!u){m.textContent='Pick a user first.';return}
-  var rows=lic.filter(function(r){return r.user_id===uid&&mk(r.made_at)===ym}).sort(function(a,b){return new Date(a.made_at)-new Date(b.made_at)});
-  if(!rows.length){m.textContent=(u.full_name||u.email)+' has no licenses in '+mlabel(ym)+'.';return}
-  m.textContent='Preparing bill…';
-  var td='padding:8px 6px;vertical-align:top',tot=0,paid=0,body='';
-  rows.forEach(function(r,i){var owed=Number(r.owed)||0,st,amt;
-    if(owed>0&&!r.settled){st='Unpaid';amt=owed;tot+=owed}
-    else if(owed>0){st='Settled';amt=owed;paid+=owed}
-    else if(isOwnerUser(u)){st='Admin (free)';amt=0}
-    else{st='Paid';amt=Number(cfg.price)||0;paid+=amt}
-    body+='<tr style="border-bottom:1px solid #d5dce5"><td style="'+td+'">'+(i+1)+'</td><td style="'+td+'">'+esc(r.license_no)+'</td><td style="'+td+'">'+esc(r.owner)+'</td><td style="'+td+'">'+esc(r.biz)+'</td><td style="'+td+'">'+esc(r.issue||'')+'</td><td style="'+td+';text-align:right">'+fmt(amt)+'</td><td style="'+td+'">'+st+'</td></tr>'});
-  var html='<div style="font-family:Arial,sans-serif;background:#fff;color:#14202e;width:860px;padding:28px">'+
-    '<h2 style="margin:0 0 2px">Bill — '+mlabel(ym)+'</h2>'+
-    '<p style="margin:0 0 2px;font-size:16px;font-weight:700">'+esc(u.full_name||'')+'</p>'+
-    '<p style="color:#5b6b7c;margin:0 0 16px">'+esc(u.email||'')+'</p>'+
-    '<table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr style="text-align:left;border-bottom:2px solid #14202e"><th style="padding:8px 6px">#</th><th style="padding:8px 6px">License no.</th><th style="padding:8px 6px">Name</th><th style="padding:8px 6px">Business</th><th style="padding:8px 6px">Issued</th><th style="padding:8px 6px;text-align:right">Amount (TZS)</th><th style="padding:8px 6px">Status</th></tr></thead><tbody>'+body+'</tbody></table>'+
-    '<p style="margin:16px 0 2px">Licenses: <b>'+rows.length+'</b></p>'+
-    '<p style="margin:0 0 2px">Already paid / settled: <b>TZS '+fmt(paid)+'</b></p>'+
-    '<p style="margin:0;font-size:18px;font-weight:700">Amount to pay: TZS '+fmt(tot)+'</p></div>';
-  var host=document.createElement('div');host.style.cssText='position:fixed;left:-9999px;top:0';host.innerHTML=html;document.body.appendChild(host);
+  var m=$('am'),ym=$('arm').value||today().slice(0,7),d=computeBillData(uid,ym);
+  if(!d){m.textContent='Pick a user first.';return}
+  if($('aru')){$('aru').value=uid;renderBillCard()}
+  if(!d.rows.length){m.textContent=(d.u.full_name||d.u.email)+' has no licenses in '+mlabel(ym)+'.';return}
+  m.textContent='Preparing bill card…';
+  var host=document.createElement('div');host.style.cssText='position:fixed;left:-9999px;top:0';host.innerHTML=buildBillCardHtml(d);document.body.appendChild(host);
   try{
     await loadLib(H2C);
-    var canvas=await html2canvas(host.firstChild,{scale:2,backgroundColor:'#ffffff'});
-    var name='Bill-'+(u.full_name||u.email||'user').replace(/[^\w]+/g,'-').replace(/^-|-$/g,'')+'-'+ym+'.png';
+    var canvas=await html2canvas(host.firstChild,{scale:2,backgroundColor:'#eef3f8'});
+    var name='Bill-'+(d.u.full_name||d.u.email||'user').replace(/[^\w]+/g,'-').replace(/^-|-$/g,'')+'-'+ym+'.png';
     var blob=await new Promise(function(r){canvas.toBlob(r,'image/png')});
-    var file;try{file=new File([blob],name,{type:'image/png'})}catch(e){}
-    if(isMobile()&&file&&navigator.canShare&&navigator.canShare({files:[file]})){
-      try{await navigator.share({files:[file],title:name})}catch(e){if(!e||e.name!=='AbortError')anchor(URL.createObjectURL(blob),name)}
-    }else anchor(URL.createObjectURL(blob),name);
-    m.textContent='Bill ready for '+(u.full_name||u.email)+' ('+mlabel(ym)+').';
+    var dm=await deliver(blob,name,'ubReady');
+    m.textContent=dm==='prompt'?'Bill card ready — tap "Tap to Save to Files" in the bill card.':('Bill card ready for '+(d.u.full_name||d.u.email)+' ('+mlabel(ym)+').'+(isMobile()&&dm==='downloaded'?' Saved to Files (Downloads).':''));
   }catch(e){m.textContent='Could not make the image: '+(e.message||e)}
   host.remove()}
 $('aubill').onclick=async function(){if(!isAdmin())return;var b=$('aubill');b.disabled=true;try{await userBill($('aru').value)}finally{b.disabled=false}};
@@ -660,9 +872,13 @@ async function begin(user){me=user;paidOrder=null;await refresh();
 function leave(){
   clearTimeout(it);
   if(activePayCancel){var c=activePayCancel;activePayCancel=null;try{c()}catch(e){}}
+  Object.keys(lastBlobUrls).forEach(function(k){try{URL.revokeObjectURL(lastBlobUrls[k])}catch(e){}delete lastBlobUrls[k]});
   me=null;prof=null;lic=[];bills=[];P=[];AB=[];PY=[];pmap={};paidOrder=null;
   $('who').textContent='';$('admBtn').style.display='none';$('save').style.display='none';$('fsFor').style.display='none';$('forU').value='';
   $('blk').style.display='none';$('msg').textContent='';$('ready').textContent='';$('am').textContent='';$('lp').value='';
+  if($('ubReady'))$('ubReady').textContent='';
+  if($('arReady'))$('arReady').textContent='';
+  if($('ubCardBody'))$('ubCardBody').innerHTML='<div class="ub-empty">Select a user above to preview their monthly bill card.</div>';
   $('rb').innerHTML='';$('ub').innerHTML='';$('bb').innerHTML='';$('mb').innerHTML='';$('cards').innerHTML='';
   document.body.classList.remove('in','av');
   setMode('in');
