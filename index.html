@@ -465,7 +465,7 @@ function mlabel(k){var p=k.split('-');return MN[+p[1]-1]+' '+p[0]}
 function mk(s){var d=new Date(s);return d.getFullYear()+'-'+pad(d.getMonth()+1)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function fmt(n){return Number(n||0).toLocaleString('en-US')}
-var me=null,prof=null,lic=[],bills=[],P=[],AB=[],PY=[],pmap={},cfg={price:6000,later:10000,size:5,userPrices:{}};
+var me=null,prof=null,lic=[],bills=[],P=[],AB=[],PY=[],pmap={},cfg={price:6000,later:10000,size:5};
 var paidOrder=null,activePayCancel=null;
 var LIC_COLS='id,user_id,license_no,tin,owner,biz,type,issue,expiry,owed,settled';
 var OWNER='255djackson@gmail.com';
@@ -475,37 +475,22 @@ function norm(s){return String(s==null?'':s).trim().replace(/\s+/g,' ').toUpperC
 function dpart(s){return String(s||'').slice(0,10)}
 function readSnap(){return{license_no:val('no').trim(),tin:val('tin').trim(),owner:val('owner').trim(),biz:val('biz').trim(),type:val('type').trim(),issue:val('issue')||null,expiry:val('expiry')||null}}
 function sameLicense(r,s){return !!r&&!!s&&norm(r.license_no)===norm(s.license_no)&&norm(r.tin)===norm(s.tin)&&norm(r.owner)===norm(s.owner)&&norm(r.biz)===norm(s.biz)&&norm(r.type)===norm(s.type)&&dpart(r.issue)===dpart(s.issue)&&dpart(r.expiry)===dpart(s.expiry)}
-function hasCustomPrice(uid){var c=cfg.userPrices&&cfg.userPrices[uid];return Number.isFinite(Number(c))&&Number(c)>0}
-function defaultUserPrice(u){return u&&u.pay_later?cfg.later:cfg.price}
+function findUserObj(u){return typeof u==='string'?(P.find(function(x){return x.id===u})||(prof&&prof.id===u?prof:null)):u}
+function hasCustomPrice(u){var obj=findUserObj(u);if(!obj||obj.license_price==null||obj.license_price==='')return false;var c=Number(obj.license_price);return Number.isFinite(c)&&c>=0}
+function defaultUserPrice(u){var obj=findUserObj(u);return obj&&obj.pay_later?cfg.later:cfg.price}
 function userPrice(u){
   if(!u)return cfg.price;
-  var obj=typeof u==='string'?(P.find(function(x){return x.id===u})||{id:u,pay_later:false}):u;
-  if(hasCustomPrice(obj.id))return Number(cfg.userPrices[obj.id]);
+  var obj=findUserObj(u);
+  if(hasCustomPrice(obj))return Number(obj.license_price);
   return defaultUserPrice(obj);
 }
 function applySettings(rows){
-  var sawUserPrices=false;
   (rows||[]).forEach(function(r){
-    if(r.key==='user_prices'){
-      sawUserPrices=true;
-      try{
-        var parsed=JSON.parse(r.value||'{}'),clean={};
-        if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed)){
-          Object.keys(parsed).forEach(function(k){
-            var pv=Number(parsed[k]);
-            if(Number.isFinite(pv)&&pv>0)clean[k]=Math.round(pv);
-          });
-        }
-        cfg.userPrices=clean;
-      }catch(e){cfg.userPrices={}}
-      return;
-    }
     var v=Number(r.value);if(!Number.isFinite(v)||v<0)return;
     if(r.key==='price_per_license')cfg.price=v;
     if(r.key==='pay_later_price')cfg.later=v;
     if(r.key==='batch_size')cfg.size=v;
   });
-  if(!sawUserPrices)cfg.userPrices={};
 }
 function syncRoleUI(){if(!me||!prof)return;$('who').textContent=(prof.full_name||me.email)+(isAdmin()?' (admin)':'');$('admBtn').style.display=isAdmin()?'inline-block':'none';$('save').style.display=isAdmin()?'':'none';if(!isAdmin())document.body.classList.remove('av')}
 var sel=$('rm');
@@ -602,7 +587,7 @@ function drawAdmin(){var cm=today().slice(0,7),cnt={},ow={},pc={},pa={},mo={},bm
   $('cards').innerHTML=C.map(function(c){return '<div class="card"><span>'+c[0]+'</span><b>'+c[1]+'</b></div>'}).join('');
   var ms=Object.keys(mo).sort().reverse();
   $('mb').innerHTML=ms.map(function(m){return '<tr><td>'+mlabel(m)+'</td><td>'+mo[m]+'</td><td>'+fmt(bm[m])+'</td></tr>'}).join('')||'<tr><td colspan="3">No licenses yet.</td></tr>';
-  $('ub').innerHTML=P.map(function(u){var adm=isOwnerUser(u),self=u.id===me.id,cust=hasCustomPrice(u.id),defP=defaultUserPrice(u),curP=userPrice(u);
+  $('ub').innerHTML=P.map(function(u){var adm=isOwnerUser(u),self=u.id===me.id,cust=hasCustomPrice(u),defP=defaultUserPrice(u),curP=userPrice(u);
     var priceCell=adm?'Exempt':'<div class="uprice"><input type="number" min="1" step="1" data-act="upv" data-u="'+u.id+'" value="'+(cust?esc(curP):'')+'" placeholder="'+esc(defP)+'" aria-label="Price for '+esc(u.full_name||u.email)+'"><button type="button" class="alt" data-act="up" data-u="'+u.id+'">Save</button>'+(cust?'<button type="button" class="alt" data-act="upc" data-u="'+u.id+'" title="Reset to default price">&times;</button>':'')+'</div>'+(cust?'<small class="ucust">Custom (default '+fmt(defP)+')</small>':'<small>Default ('+fmt(defP)+')</small>');
     return '<tr><td>'+esc(u.full_name)+'<br><small>'+esc(u.email)+'</small></td><td>'+u.role+'</td><td><span class="pill '+(u.status==='active'?'ok':'bad')+'">'+u.status+'</span></td><td>'+(cnt[u.id]||0)+'</td><td>'+(pc[u.id]||0)+'</td><td>'+fmt(pa[u.id])+'</td><td>'+(adm?'Exempt':(self?(u.pay_later?'Yes':'No'):'<label style="display:inline-flex;gap:6px;align-items:center;white-space:nowrap;margin:0"><input type="checkbox" data-act="pl" data-u="'+u.id+'"'+(u.pay_later?' checked':'')+'> Yes</label>'))+'</td><td>'+priceCell+'</td><td>'+fmt(ow[u.id])+'</td><td>'+(self||adm?'':(ow[u.id]?'<button type="button" data-act="settle" data-u="'+u.id+'">Mark settled</button>':''))+'<button type="button" class="alt" data-act="bill" data-u="'+u.id+'">Bill image</button>'+(self?'':'<button type="button" class="alt" data-act="st" data-u="'+u.id+'" data-v="'+(u.status==='active'?'blocked':'active')+'">'+(u.status==='active'?'Block':'Unblock')+'</button>')+'</td></tr>'}).join('');
   $('bb').innerHTML=PY.map(function(y){return '<tr><td>'+new Date(y.created_at).toLocaleString()+'</td><td>'+esc(pmap[y.user_id]||'')+'</td><td>'+esc(y.license_no)+'</td><td>'+fmt(y.amount)+'</td><td><span class="pill '+(y.status==='completed'?'ok':'bad')+'">'+y.status+'</span></td><td>'+esc(y.phone)+'</td><td></td></tr>'}).join('')||'<tr><td colspan="7">No payments yet.</td></tr>';
@@ -613,7 +598,7 @@ function fillCpu(){
   var keep=el.value;
   var list=P.filter(function(u){return !isOwnerUser(u)});
   el.innerHTML='<option value="">Select a user…</option>'+list.map(function(u){
-    var cust=hasCustomPrice(u.id);
+    var cust=hasCustomPrice(u);
     return '<option value="'+u.id+'">'+esc(u.full_name||u.email)+' — TZS '+fmt(userPrice(u))+(cust?' (custom)':' (default)')+'</option>';
   }).join('');
   if(keep&&list.some(function(u){return u.id===keep}))el.value=keep;
@@ -625,34 +610,30 @@ function syncCpuInput(){
   var uid=el.value;
   if(!uid){inp.value='';inp.placeholder='Default';return}
   var u=P.find(function(x){return x.id===uid});
-  inp.value=hasCustomPrice(uid)?String(userPrice(u)):'';
+  inp.value=hasCustomPrice(u)?String(userPrice(u)):'';
   inp.placeholder=String(defaultUserPrice(u));
 }
 async function saveUserPrice(uid,rawVal){
   if(!isAdmin())return false;
   var m=$('am');
   if(!uid){m.textContent='Pick a user first.';return false}
-  var next=Object.assign({},cfg.userPrices||{});
-  var trimmed=String(rawVal==null?'':rawVal).trim();
-  if(trimmed===''){
-    delete next[uid];
-  }else{
-    var v=parseInt(trimmed,10);
-    if(!(v>0)){m.textContent='Enter a price greater than 0 (or leave blank to use default).';return false}
-    next[uid]=v;
+  var trimmed=String(rawVal==null?'':rawVal).trim(),val=null;
+  if(trimmed!==''){
+    if(!/^\d+$/.test(trimmed)){m.textContent='Enter a whole-number price greater than 0 (or leave blank to use default).';return false}
+    var v=Number(trimmed);
+    if(!Number.isSafeInteger(v)||!(v>0)){m.textContent='Enter a price greater than 0 (or leave blank to use default).';return false}
+    val=v;
   }
-  var payload={key:'user_prices',value:JSON.stringify(next)};
-  var r=await sb.from('settings').upsert(payload,{onConflict:'key'}).select('key');
-  if(r.error){
-    var r2=await sb.from('settings').update({value:payload.value}).eq('key','user_prices').select('key');
-    if(r2.error||!(r2.data&&r2.data.length)){
-      m.textContent='Could not save custom price: '+r.error.message+' (Check Supabase settings table RLS/row for key "user_prices".)';
-      return false;
-    }
+  var r=await sb.from('profiles').update({license_price:val}).eq('id',uid).select('id,license_price');
+  if(r.error||!(r.data&&r.data.length)){
+    m.textContent='Could not save custom price: '+(r.error?r.error.message:'Permission denied or user not found.');
+    return false;
   }
-  cfg.userPrices=next;
+  var uObj=P.find(function(x){return x.id===uid});
+  if(uObj)uObj.license_price=val;
+  if(prof&&prof.id===uid)prof.license_price=val;
   var uname=pmap[uid]||'User';
-  m.textContent=trimmed===''?('Reset '+uname+' to the default price (TZS '+fmt(userPrice(uid))+').'):('Saved custom price for '+uname+': TZS '+fmt(next[uid])+' per license.');
+  m.textContent=val==null?('Reset '+uname+' to the default price (TZS '+fmt(userPrice(uid))+').'):('Saved custom price for '+uname+': TZS '+fmt(val)+' per license.');
   await refresh();
   return true;
 }
@@ -722,13 +703,13 @@ function computeBillData(uid,ym){
     if(owed>0&&!r.settled){st='Unpaid';cls='bad';amt=owed;tot+=owed;unpaidCount++}
     else if(owed>0){st='Settled';cls='info';amt=owed;paid+=owed;settledCount++}
     else if(adm){st='Admin (free)';cls='ok';amt=0;paidCount++}
-    else{st='Paid';cls='ok';amt=hasCustomPrice(u.id)?Number(cfg.userPrices[u.id]):(Number(cfg.price)||0);paid+=amt;paidCount++}
+    else{st='Paid';cls='ok';var pm=PY.find(function(y){return y.status==='completed'&&y.user_id===u.id&&y.license_no===r.license_no});amt=pm?(Number(pm.amount)||0):(hasCustomPrice(u)?Number(u.license_price):(Number(cfg.price)||0));paid+=amt;paidCount++}
     items.push({r:r,st:st,cls:cls,amt:amt});
   });
   var badge,plan,rate;
   if(adm){badge={txt:'ADMIN · EXEMPT',bg:'rgba(255,255,255,0.2)',fg:'#ffffff',cls:'info'};plan='Administrator';rate='Free (exempt)'}
-  else if(u.pay_later){plan='Pay at month end';rate='TZS '+fmt(userPrice(u))+' / license'+(hasCustomPrice(u.id)?' (custom)':'')}
-  else{plan='Pay per license';rate='TZS '+fmt(userPrice(u))+' / license'+(hasCustomPrice(u.id)?' (custom)':'')}
+  else if(u.pay_later){plan='Pay at month end';rate='TZS '+fmt(userPrice(u))+' / license'+(hasCustomPrice(u)?' (custom)':'')}
+  else{plan='Pay per license';rate='TZS '+fmt(userPrice(u))+' / license'+(hasCustomPrice(u)?' (custom)':'')}
   if(!badge){
     if(!rows.length)badge={txt:'NO LICENSES',bg:'#eef2f6',fg:'#475467',cls:'info'};
     else if(tot>0)badge={txt:'BALANCE DUE',bg:'#f5b82e',fg:'#14202e',cls:'warn'};
