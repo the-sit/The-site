@@ -140,6 +140,7 @@ body:not(.in) .app{display:none}body.in #login{display:none}
 .ubcard-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 18px;background:rgba(15,22,30,.55);border-top:1px solid var(--line)}
 .ubcard-foot .hint{margin:0;flex:1 1 200px}
 @media (max-width:600px){.ub-stats{grid-template-columns:1fr}}
+.uprice{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.uprice input{width:92px;margin:0;padding:4px 7px;font-size:12px}.uprice button{padding:4px 8px;font-size:12px;margin:0}.ucust{font-size:11px;color:#ffd166;display:block;margin-top:2px}
 td small{color:var(--mute)}td button{margin-right:4px}
 body.av .app{display:block}body.av form#f,body.av #fit,body.av #reg{display:none}body:not(.av) #adm{display:none}
 #pw{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(5,10,15,.78);padding:20px}
@@ -282,10 +283,13 @@ body.av .app{display:block}body.av form#f,body.av #fit,body.av #reg{display:none
     <button type="button" id="aubill">Download bill card (image)</button>
   </div>
 </div>
-<h3>Users</h3><div class="tw"><table><thead><tr><th>Name / email</th><th>Role</th><th>Status</th><th>Licenses</th><th>Paid licenses</th><th>Paid (TZS)</th><th>Pay at month end</th><th>Owes (TZS)</th><th></th></tr></thead><tbody id="ub"></tbody></table></div>
+<h3>Users</h3><div class="tw"><table><thead><tr><th>Name / email</th><th>Role</th><th>Status</th><th>Licenses</th><th>Paid licenses</th><th>Paid (TZS)</th><th>Pay at month end</th><th>Price (TZS)</th><th>Owes (TZS)</th><th></th></tr></thead><tbody id="ub"></tbody></table></div>
 <h3>Payments</h3><div class="tw"><table><thead><tr><th>Date</th><th>User</th><th>License no.</th><th>Amount (TZS)</th><th>Status</th><th>Phone</th><th></th></tr></thead><tbody id="bb"></tbody></table></div>
-<h3>Price</h3><div class="regbar"><label>Price per license (TZS)<input id="pp" type="number" min="0"></label><button type="button" id="ps">Save price</button></div>
-<div class="regbar"><label>Price per license for pay-at-month-end users (TZS)<input id="pp2" type="number" min="0"></label><button type="button" id="ps2b">Save month-end price</button></div><p class="hint" id="am"></p>
+<h3>Price</h3><div class="regbar"><label>Default price per license (TZS)<input id="pp" type="number" min="1"></label><button type="button" id="ps">Save price</button></div>
+<div class="regbar"><label>Default month-end price (TZS)<input id="pp2" type="number" min="0"></label><button type="button" id="ps2b">Save month-end price</button></div>
+<div class="regbar"><label>Custom price for a user<select id="cpu"></select></label><label>Price (TZS)<input id="cpv" type="number" min="1" placeholder="Default"></label><button type="button" id="cpb">Save user price</button><button type="button" class="alt" id="cpc">Use default</button></div>
+<p class="hint">Leave a user's price blank to use the default price. You can also edit every user's price directly in the <b>Price (TZS)</b> column of the Users table above.</p>
+<p class="hint" id="am"></p>
 </section>
 </main>
 </div>
@@ -428,7 +432,7 @@ function run(kind){
     deliverMode=dm||'downloaded';
     var fileNote=deliverMode==='prompt'?' Tap "Tap to Save to Files" below.':(deliverMode==='cancelled'?' Ready below if you still want to save it.':(deliverMode==='shared'?' Saved / shared.':(isMobile()?(kind==='pdf'?' PDF saved to your Files (Downloads) folder.':' Image saved to your Files (Downloads) folder.'):'')));
     var done='Done.'+(fileNote||' Your license was downloaded with the full design.');
-    if(gateInfo&&gateInfo.mode==='pay_later')done=gateInfo.existing?'Done. Already counted on your monthly record.'+fileNote:'Done. Counted on your monthly record (TZS '+fmt(cfg.later)+').'+fileNote;
+    if(gateInfo&&gateInfo.mode==='pay_later')done=gateInfo.existing?'Done. Already counted on your monthly record.'+fileNote:'Done. Counted on your monthly record (TZS '+fmt(userPrice(prof))+').'+fileNote;
     else if(gateInfo&&gateInfo.mode==='paid')done=gateInfo.existing?'Done.'+(fileNote||' Your license was downloaded.'):'Done. Payment confirmed.'+(fileNote||' Your license was downloaded.');
     busy(false,done);
   }).catch(function(e){
@@ -461,7 +465,7 @@ function mlabel(k){var p=k.split('-');return MN[+p[1]-1]+' '+p[0]}
 function mk(s){var d=new Date(s);return d.getFullYear()+'-'+pad(d.getMonth()+1)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function fmt(n){return Number(n||0).toLocaleString('en-US')}
-var me=null,prof=null,lic=[],bills=[],P=[],AB=[],PY=[],pmap={},cfg={price:6000,later:10000,size:5};
+var me=null,prof=null,lic=[],bills=[],P=[],AB=[],PY=[],pmap={},cfg={price:6000,later:10000,size:5,userPrices:{}};
 var paidOrder=null,activePayCancel=null;
 var LIC_COLS='id,user_id,license_no,tin,owner,biz,type,issue,expiry,owed,settled';
 var OWNER='255djackson@gmail.com';
@@ -471,7 +475,38 @@ function norm(s){return String(s==null?'':s).trim().replace(/\s+/g,' ').toUpperC
 function dpart(s){return String(s||'').slice(0,10)}
 function readSnap(){return{license_no:val('no').trim(),tin:val('tin').trim(),owner:val('owner').trim(),biz:val('biz').trim(),type:val('type').trim(),issue:val('issue')||null,expiry:val('expiry')||null}}
 function sameLicense(r,s){return !!r&&!!s&&norm(r.license_no)===norm(s.license_no)&&norm(r.tin)===norm(s.tin)&&norm(r.owner)===norm(s.owner)&&norm(r.biz)===norm(s.biz)&&norm(r.type)===norm(s.type)&&dpart(r.issue)===dpart(s.issue)&&dpart(r.expiry)===dpart(s.expiry)}
-function applySettings(rows){(rows||[]).forEach(function(r){var v=Number(r.value);if(!Number.isFinite(v)||v<0)return;if(r.key==='price_per_license')cfg.price=v;if(r.key==='pay_later_price')cfg.later=v;if(r.key==='batch_size')cfg.size=v})}
+function hasCustomPrice(uid){var c=cfg.userPrices&&cfg.userPrices[uid];return Number.isFinite(Number(c))&&Number(c)>0}
+function defaultUserPrice(u){return u&&u.pay_later?cfg.later:cfg.price}
+function userPrice(u){
+  if(!u)return cfg.price;
+  var obj=typeof u==='string'?(P.find(function(x){return x.id===u})||{id:u,pay_later:false}):u;
+  if(hasCustomPrice(obj.id))return Number(cfg.userPrices[obj.id]);
+  return defaultUserPrice(obj);
+}
+function applySettings(rows){
+  var sawUserPrices=false;
+  (rows||[]).forEach(function(r){
+    if(r.key==='user_prices'){
+      sawUserPrices=true;
+      try{
+        var parsed=JSON.parse(r.value||'{}'),clean={};
+        if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed)){
+          Object.keys(parsed).forEach(function(k){
+            var pv=Number(parsed[k]);
+            if(Number.isFinite(pv)&&pv>0)clean[k]=Math.round(pv);
+          });
+        }
+        cfg.userPrices=clean;
+      }catch(e){cfg.userPrices={}}
+      return;
+    }
+    var v=Number(r.value);if(!Number.isFinite(v)||v<0)return;
+    if(r.key==='price_per_license')cfg.price=v;
+    if(r.key==='pay_later_price')cfg.later=v;
+    if(r.key==='batch_size')cfg.size=v;
+  });
+  if(!sawUserPrices)cfg.userPrices={};
+}
 function syncRoleUI(){if(!me||!prof)return;$('who').textContent=(prof.full_name||me.email)+(isAdmin()?' (admin)':'');$('admBtn').style.display=isAdmin()?'inline-block':'none';$('save').style.display=isAdmin()?'':'none';if(!isAdmin())document.body.classList.remove('av')}
 var sel=$('rm');
 function lm(t,ok){var e=$('lmsg');e.textContent=t||'';e.className='lmsg'+(ok?' ok':'')}
@@ -535,10 +570,11 @@ async function doSave(gateInfo){
 $('save').onclick=function(){var m=$('msg');if(!isAdmin()){m.textContent='Only the administrator can save without payment.';return}doSave({ok:true,mode:'admin',snap:readSnap(),existing:false}).then(function(){var u=$('forU');m.textContent=u.value?'Saved for '+u.options[u.selectedIndex].text.split(' — ')[0]+'.':'Saved to the database.'}).catch(function(e){m.textContent=e.message})};
 // ---- my licenses ----
 function drawBlk(){var b=$('blk');if(!prof){b.style.display='none';return}
+  var p=userPrice(prof);
   if(prof.status==='blocked'){b.className='blk bad';b.innerHTML='<b>Your account is blocked.</b> Contact the administrator.'}
   else if(isAdmin()){b.className='blk';b.textContent='Administrator account: downloads are free.'}
-  else if(prof.pay_later){b.className='blk';b.textContent='Your account pays at the end of the month. No payment needed now — each new license is counted for you (TZS '+fmt(cfg.later)+').'}
-  else{b.className='blk';b.textContent='Payment required: each license costs TZS '+fmt(cfg.price)+'. You must pay by mobile money before downloading.'}
+  else if(prof.pay_later){b.className='blk';b.textContent='Your account pays at the end of the month. No payment needed now — each new license is counted for you (TZS '+fmt(p)+').'}
+  else{b.className='blk';b.textContent='Payment required: each license costs TZS '+fmt(p)+'. You must pay by mobile money before downloading.'}
   b.style.display='block'}
 function licStatus(r){var owed=Number(r.owed)||0;
   if(owed>0&&!r.settled)return '<span class="pill warn">Counted · '+fmt(owed)+'</span>';
@@ -566,16 +602,77 @@ function drawAdmin(){var cm=today().slice(0,7),cnt={},ow={},pc={},pa={},mo={},bm
   $('cards').innerHTML=C.map(function(c){return '<div class="card"><span>'+c[0]+'</span><b>'+c[1]+'</b></div>'}).join('');
   var ms=Object.keys(mo).sort().reverse();
   $('mb').innerHTML=ms.map(function(m){return '<tr><td>'+mlabel(m)+'</td><td>'+mo[m]+'</td><td>'+fmt(bm[m])+'</td></tr>'}).join('')||'<tr><td colspan="3">No licenses yet.</td></tr>';
-  $('ub').innerHTML=P.map(function(u){var adm=isOwnerUser(u),self=u.id===me.id;
-    return '<tr><td>'+esc(u.full_name)+'<br><small>'+esc(u.email)+'</small></td><td>'+u.role+'</td><td><span class="pill '+(u.status==='active'?'ok':'bad')+'">'+u.status+'</span></td><td>'+(cnt[u.id]||0)+'</td><td>'+(pc[u.id]||0)+'</td><td>'+fmt(pa[u.id])+'</td><td>'+(adm?'Exempt':(self?(u.pay_later?'Yes':'No'):'<label style="display:inline-flex;gap:6px;align-items:center;white-space:nowrap;margin:0"><input type="checkbox" data-act="pl" data-u="'+u.id+'"'+(u.pay_later?' checked':'')+'> Yes</label>'))+'</td><td>'+fmt(ow[u.id])+'</td><td>'+(self||adm?'':(ow[u.id]?'<button type="button" data-act="settle" data-u="'+u.id+'">Mark settled</button>':''))+'<button type="button" class="alt" data-act="bill" data-u="'+u.id+'">Bill image</button>'+(self?'':'<button type="button" class="alt" data-act="st" data-u="'+u.id+'" data-v="'+(u.status==='active'?'blocked':'active')+'">'+(u.status==='active'?'Block':'Unblock')+'</button>')+'</td></tr>'}).join('');
+  $('ub').innerHTML=P.map(function(u){var adm=isOwnerUser(u),self=u.id===me.id,cust=hasCustomPrice(u.id),defP=defaultUserPrice(u),curP=userPrice(u);
+    var priceCell=adm?'Exempt':'<div class="uprice"><input type="number" min="1" step="1" data-act="upv" data-u="'+u.id+'" value="'+(cust?esc(curP):'')+'" placeholder="'+esc(defP)+'" aria-label="Price for '+esc(u.full_name||u.email)+'"><button type="button" class="alt" data-act="up" data-u="'+u.id+'">Save</button>'+(cust?'<button type="button" class="alt" data-act="upc" data-u="'+u.id+'" title="Reset to default price">&times;</button>':'')+'</div>'+(cust?'<small class="ucust">Custom (default '+fmt(defP)+')</small>':'<small>Default ('+fmt(defP)+')</small>');
+    return '<tr><td>'+esc(u.full_name)+'<br><small>'+esc(u.email)+'</small></td><td>'+u.role+'</td><td><span class="pill '+(u.status==='active'?'ok':'bad')+'">'+u.status+'</span></td><td>'+(cnt[u.id]||0)+'</td><td>'+(pc[u.id]||0)+'</td><td>'+fmt(pa[u.id])+'</td><td>'+(adm?'Exempt':(self?(u.pay_later?'Yes':'No'):'<label style="display:inline-flex;gap:6px;align-items:center;white-space:nowrap;margin:0"><input type="checkbox" data-act="pl" data-u="'+u.id+'"'+(u.pay_later?' checked':'')+'> Yes</label>'))+'</td><td>'+priceCell+'</td><td>'+fmt(ow[u.id])+'</td><td>'+(self||adm?'':(ow[u.id]?'<button type="button" data-act="settle" data-u="'+u.id+'">Mark settled</button>':''))+'<button type="button" class="alt" data-act="bill" data-u="'+u.id+'">Bill image</button>'+(self?'':'<button type="button" class="alt" data-act="st" data-u="'+u.id+'" data-v="'+(u.status==='active'?'blocked':'active')+'">'+(u.status==='active'?'Block':'Unblock')+'</button>')+'</td></tr>'}).join('');
   $('bb').innerHTML=PY.map(function(y){return '<tr><td>'+new Date(y.created_at).toLocaleString()+'</td><td>'+esc(pmap[y.user_id]||'')+'</td><td>'+esc(y.license_no)+'</td><td>'+fmt(y.amount)+'</td><td><span class="pill '+(y.status==='completed'?'ok':'bad')+'">'+y.status+'</span></td><td>'+esc(y.phone)+'</td><td></td></tr>'}).join('')||'<tr><td colspan="7">No payments yet.</td></tr>';
-  fillAru();
+  fillAru();fillCpu();
   if(document.activeElement!==$('pp'))$('pp').value=cfg.price;if(document.activeElement!==$('pp2'))$('pp2').value=cfg.later;if(!$('arm').options.length)fillArm()}
+function fillCpu(){
+  var el=$('cpu');if(!el)return;
+  var keep=el.value;
+  var list=P.filter(function(u){return !isOwnerUser(u)});
+  el.innerHTML='<option value="">Select a user…</option>'+list.map(function(u){
+    var cust=hasCustomPrice(u.id);
+    return '<option value="'+u.id+'">'+esc(u.full_name||u.email)+' — TZS '+fmt(userPrice(u))+(cust?' (custom)':' (default)')+'</option>';
+  }).join('');
+  if(keep&&list.some(function(u){return u.id===keep}))el.value=keep;
+  syncCpuInput();
+}
+function syncCpuInput(){
+  var el=$('cpu'),inp=$('cpv');if(!el||!inp)return;
+  if(document.activeElement===inp)return;
+  var uid=el.value;
+  if(!uid){inp.value='';inp.placeholder='Default';return}
+  var u=P.find(function(x){return x.id===uid});
+  inp.value=hasCustomPrice(uid)?String(userPrice(u)):'';
+  inp.placeholder=String(defaultUserPrice(u));
+}
+async function saveUserPrice(uid,rawVal){
+  if(!isAdmin())return false;
+  var m=$('am');
+  if(!uid){m.textContent='Pick a user first.';return false}
+  var next=Object.assign({},cfg.userPrices||{});
+  var trimmed=String(rawVal==null?'':rawVal).trim();
+  if(trimmed===''){
+    delete next[uid];
+  }else{
+    var v=parseInt(trimmed,10);
+    if(!(v>0)){m.textContent='Enter a price greater than 0 (or leave blank to use default).';return false}
+    next[uid]=v;
+  }
+  var payload={key:'user_prices',value:JSON.stringify(next)};
+  var r=await sb.from('settings').upsert(payload,{onConflict:'key'}).select('key');
+  if(r.error){
+    var r2=await sb.from('settings').update({value:payload.value}).eq('key','user_prices').select('key');
+    if(r2.error||!(r2.data&&r2.data.length)){
+      m.textContent='Could not save custom price: '+r.error.message+' (Check Supabase settings table RLS/row for key "user_prices".)';
+      return false;
+    }
+  }
+  cfg.userPrices=next;
+  var uname=pmap[uid]||'User';
+  m.textContent=trimmed===''?('Reset '+uname+' to the default price (TZS '+fmt(userPrice(uid))+').'):('Saved custom price for '+uname+': TZS '+fmt(next[uid])+' per license.');
+  await refresh();
+  return true;
+}
 $('adm').onclick=async function(e){var t=e.target.closest('button[data-act]');if(!t)return;await admAct(t)};
 $('adm').onchange=async function(e){var t=e.target.closest('input[data-act="pl"]');if(!t)return;t.dataset.v=t.checked?'1':'0';await admAct(t)};
+$('adm').addEventListener('keydown',function(e){
+  if(e.key!=='Enter')return;
+  var inp=e.target.closest('input[data-act="upv"]');
+  if(!inp)return;
+  e.preventDefault();
+  saveUserPrice(inp.dataset.u,inp.value);
+});
 async function admAct(t){if(!isAdmin())return;var a=t.dataset.act,m=$('am');t.disabled=true;
   try{var r;
     if(a==='bill'){await userBill(t.dataset.u)}
+    else if(a==='up'){
+      var rowEl=t.closest('tr'),inp=rowEl&&rowEl.querySelector('input[data-act="upv"]');
+      await saveUserPrice(t.dataset.u,inp?inp.value:'');t.disabled=false;return;
+    }
+    else if(a==='upc'){await saveUserPrice(t.dataset.u,'');t.disabled=false;return}
     else if(a==='st'){r=await sb.from('profiles').update({status:t.dataset.v}).eq('id',t.dataset.u)}
     else if(a==='pl'){r=await sb.from('profiles').update({pay_later:t.dataset.v==='1'}).eq('id',t.dataset.u);if(!r.error)m.textContent=(pmap[t.dataset.u]||'User')+(t.dataset.v==='1'?' now pays at the end of the month (licenses will be counted for them).':' must now pay before downloading each license.')}
     else if(a==='settle'){r=await sb.rpc('settle_user_month',{uid:t.dataset.u,ym:($('arm').value||today().slice(0,7))});if(!r.error)m.textContent='Marked as settled for '+mlabel($('arm').value||today().slice(0,7))+'.'}
@@ -625,13 +722,13 @@ function computeBillData(uid,ym){
     if(owed>0&&!r.settled){st='Unpaid';cls='bad';amt=owed;tot+=owed;unpaidCount++}
     else if(owed>0){st='Settled';cls='info';amt=owed;paid+=owed;settledCount++}
     else if(adm){st='Admin (free)';cls='ok';amt=0;paidCount++}
-    else{st='Paid';cls='ok';amt=Number(cfg.price)||0;paid+=amt;paidCount++}
+    else{st='Paid';cls='ok';amt=hasCustomPrice(u.id)?Number(cfg.userPrices[u.id]):(Number(cfg.price)||0);paid+=amt;paidCount++}
     items.push({r:r,st:st,cls:cls,amt:amt});
   });
   var badge,plan,rate;
   if(adm){badge={txt:'ADMIN · EXEMPT',bg:'rgba(255,255,255,0.2)',fg:'#ffffff',cls:'info'};plan='Administrator';rate='Free (exempt)'}
-  else if(u.pay_later){plan='Pay at month end';rate='TZS '+fmt(cfg.later)+' / license'}
-  else{plan='Pay per license';rate='TZS '+fmt(cfg.price)+' / license'}
+  else if(u.pay_later){plan='Pay at month end';rate='TZS '+fmt(userPrice(u))+' / license'+(hasCustomPrice(u.id)?' (custom)':'')}
+  else{plan='Pay per license';rate='TZS '+fmt(userPrice(u))+' / license'+(hasCustomPrice(u.id)?' (custom)':'')}
   if(!badge){
     if(!rows.length)badge={txt:'NO LICENSES',bg:'#eef2f6',fg:'#475467',cls:'info'};
     else if(tot>0)badge={txt:'BALANCE DUE',bg:'#f5b82e',fg:'#14202e',cls:'warn'};
@@ -809,6 +906,10 @@ $('ps').onclick=async function(){if(!isAdmin())return;var v=parseInt($('pp').val
   var r=await sb.from('settings').update({value:String(v)}).eq('key','price_per_license');m.textContent=r.error?'Error: '+r.error.message:'Price saved. It applies to new bills.';await refresh()};
 $('ps2b').onclick=async function(){if(!isAdmin())return;var v=parseInt($('pp2').value,10),m=$('am');if(!(v>=0)){m.textContent='Enter a valid price.';return}
   var r=await sb.from('settings').update({value:String(v)}).eq('key','pay_later_price');m.textContent=r.error?'Error: '+r.error.message:'Month-end price saved. It applies to new licenses.';await refresh()};
+$('cpu').onchange=syncCpuInput;
+$('cpb').onclick=async function(){if(!isAdmin())return;var b=$('cpb');b.disabled=true;try{await saveUserPrice($('cpu').value,$('cpv').value)}finally{b.disabled=false}};
+$('cpc').onclick=async function(){if(!isAdmin())return;var b=$('cpc');b.disabled=true;try{await saveUserPrice($('cpu').value,'')}finally{b.disabled=false}};
+$('cpv').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();$('cpb').click()}});
 $('admBtn').onclick=function(){if(!isAdmin())return;document.body.classList.add('av');fillArm();window.scrollTo(0,0)};
 $('backLic').onclick=function(){document.body.classList.remove('av');fit()};
 // ---- sign in / sign up ----
@@ -878,6 +979,8 @@ function leave(){
   $('blk').style.display='none';$('msg').textContent='';$('ready').textContent='';$('am').textContent='';$('lp').value='';
   if($('ubReady'))$('ubReady').textContent='';
   if($('arReady'))$('arReady').textContent='';
+  if($('cpu'))$('cpu').innerHTML='';
+  if($('cpv'))$('cpv').value='';
   if($('ubCardBody'))$('ubCardBody').innerHTML='<div class="ub-empty">Select a user above to preview their monthly bill card.</div>';
   $('rb').innerHTML='';$('ub').innerHTML='';$('bb').innerHTML='';$('mb').innerHTML='';$('cards').innerHTML='';
   document.body.classList.remove('in','av');
@@ -927,18 +1030,20 @@ async function gate(snap){
     if(!(Number(x.data.owed)>0&&!x.data.settled))return{ok:true,mode:'paid',snap:snap,existing:true};
   }
   if(paidOrder&&sameLicense(paidOrder.snap,snap))return{ok:true,mode:'paid',snap:snap,existing:false};
-  if(!(Number.isFinite(cfg.price)&&cfg.price>0))throw new Error('Payment price is not configured. Contact the administrator.');
-  return new Promise(function(res,rej){openPay(res,rej,snap)});
+  var duePrice=userPrice(prof);
+  if(!(Number.isFinite(duePrice)&&duePrice>0))throw new Error('Payment price is not configured. Contact the administrator.');
+  return new Promise(function(res,rej){openPay(res,rej,snap,duePrice)});
 }
-function openPay(res,rej,snap){
+function openPay(res,rej,snap,price){
   var box=$('pw'),m=$('pm'),go=$('pgo'),ph=$('pph'),cx=$('pcx'),stage='ask',timer=null,oid=null,stopped=false,settled=false;
+  var amt=Number.isFinite(price)&&price>0?price:userPrice(prof);
   function show(t,ok){m.textContent=t||'';m.className='lmsg'+(ok?' ok':'')}
   function close(){stopped=true;clearTimeout(timer);box.style.display='none';cx.style.display='';if(activePayCancel===cancel)activePayCancel=null}
   function cancel(){if(settled)return;close();rej(new Error('Payment cancelled. Payment is required before downloading.'))}
   activePayCancel=cancel;
   $('pt').textContent='Pay to download';
-  $('ps2').textContent='This license costs TZS '+fmt(cfg.price)+'. Enter the mobile money number that will pay.';
-  $('pf').style.display='block';cx.style.display='';go.disabled=false;go.textContent='Pay TZS '+fmt(cfg.price);show('');box.style.display='flex';
+  $('ps2').textContent='This license costs TZS '+fmt(amt)+'. Enter the mobile money number that will pay.';
+  $('pf').style.display='block';cx.style.display='';go.disabled=false;go.textContent='Pay TZS '+fmt(amt);show('');box.style.display='flex';
   cx.onclick=cancel;
   go.onclick=async function(){
     if(stopped||stage==='wait')return;
