@@ -179,7 +179,7 @@ body.av .app{display:block}body.av form#f,body.av #fit,body.av #reg{display:none
   <fieldset><legend>License details</legend>
     <label>License number<input data-k="no" value="BL014475563026-27000075242"></label>
     <label>Issuing office<input data-k="office" value="KINONDONI MUNICIPAL COUNCIL"></label>
-    <label>Tax identification no.<input data-k="tin" value="144-287-894"></label>
+    <label>Tax identification no.<input data-k="tin" inputmode="numeric" maxlength="11" pattern="[0-9]{3}-[0-9]{3}-[0-9]{3}" placeholder="123-456-789" title="Enter exactly 9 digits; hyphens are added automatically." autocomplete="off" value="144-287-894"></label>
     <label>License issued to<input data-k="owner" value="CATHERINE EVASIUS NCHIMBI"></label>
     <label>For the business of<input data-k="biz" value="CLOTHING STORE"></label>
     <div class="row">
@@ -296,7 +296,7 @@ body.av .app{display:block}body.av form#f,body.av #fit,body.av #reg{display:none
 
 <script>
 (function(){
-var form=document.getElementById('f'),inputs=form.querySelectorAll('[data-k]'),auto=document.getElementById('auto');
+var form=document.getElementById('f'),inputs=form.querySelectorAll('[data-k]'),auto=document.getElementById('auto'),tinInput=form.querySelector('[data-k="tin"]');
 var defaults={};inputs.forEach(function(i){defaults[i.dataset.k]=i.value});
 
 function plusYear(s){
@@ -305,6 +305,39 @@ function plusYear(s){
   return d.toISOString().slice(0,10);
 }
 function val(k){var e=form.querySelector('[data-k="'+k+'"]');return e?e.value:''}
+function tinDigits(value){return String(value==null?'':value).replace(/\D/g,'')}
+function formatTin(value){var d=tinDigits(value).slice(0,9);if(d.length>6)return d.slice(0,3)+'-'+d.slice(3,6)+'-'+d.slice(6);if(d.length===6)return d.slice(0,3)+'-'+d.slice(3)+'-';if(d.length>3)return d.slice(0,3)+'-'+d.slice(3);if(d.length===3)return d+'-';return d}
+function setTinValue(value,digitCount){
+  if(!tinInput)return;
+  var d=tinDigits(value).slice(0,9),formatted=formatTin(d),count=Math.min(Math.max(0,Number(digitCount)||0),d.length);
+  tinInput.value=formatted;
+  if(document.activeElement===tinInput&&typeof tinInput.setSelectionRange==='function'){
+    var pos=0,seen=0;
+    while(pos<formatted.length&&seen<count){if(/[0-9]/.test(formatted.charAt(pos)))seen++;pos++}
+    if((count===3||count===6)&&formatted.charAt(pos)==='-')pos++;
+    tinInput.setSelectionRange(pos,pos);
+  }
+}
+function formatTinField(){
+  if(!tinInput)return;
+  var raw=tinInput.value,cursor=typeof tinInput.selectionStart==='number'?tinInput.selectionStart:raw.length;
+  setTinValue(raw,tinDigits(raw.slice(0,cursor)).length);
+}
+function validateTin(value){if(tinDigits(value).length!==9)throw new Error('Tax identification number must contain exactly 9 digits (format: 123-456-789).')}
+if(tinInput){
+  tinInput.value=formatTin(tinInput.value);
+  tinInput.addEventListener('keydown',function(e){
+    if((e.key!=='Backspace'&&e.key!=='Delete')||tinInput.selectionStart!==tinInput.selectionEnd)return;
+    var cursor=tinInput.selectionStart,value=tinInput.value,digits=tinDigits(value),idx;
+    if(e.key==='Backspace'&&cursor>0&&value.charAt(cursor-1)==='-'){
+      e.preventDefault();idx=tinDigits(value.slice(0,cursor)).length-1;
+      if(idx>=0){setTinValue(digits.slice(0,idx)+digits.slice(idx+1),idx);document.getElementById('ready').textContent='';render()}
+    }else if(e.key==='Delete'&&value.charAt(cursor)==='-'){
+      e.preventDefault();idx=tinDigits(value.slice(0,cursor)).length;
+      if(idx<digits.length){setTinValue(digits.slice(0,idx)+digits.slice(idx+1),idx);document.getElementById('ready').textContent='';render()}
+    }
+  });
+}
 
 function newHc(){var a=new Uint8Array(32);crypto.getRandomValues(a);return Array.from(a,function(x){return x.toString(16).padStart(2,'0')}).join('').toUpperCase()}
 var hc=newHc();
@@ -332,6 +365,7 @@ function fit(){
   host.style.height=(1122*k)+'px';
 }
 form.addEventListener('input',function(e){
+  if(e.target===tinInput)formatTinField();
   if(e.target.dataset.k==='issue'&&auto.checked){form.querySelector('[data-k="expiry"]').value=plusYear(e.target.value)}
   document.getElementById('ready').textContent='';
   render();
@@ -454,7 +488,7 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
   window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 }
 
-document.getElementById('reset').onclick=function(){inputs.forEach(function(i){i.value=defaults[i.dataset.k]});auto.checked=true;hc=newHc();document.getElementById('ready').textContent='';document.getElementById('msg').textContent='';render()};
+document.getElementById('reset').onclick=function(){inputs.forEach(function(i){i.value=defaults[i.dataset.k]});if(tinInput)tinInput.value=formatTin(tinInput.value);auto.checked=true;hc=newHc();document.getElementById('ready').textContent='';document.getElementById('msg').textContent='';render()};
 var SB_URL='https://frlrbagmstiqgnhhgiue.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZybHJiYWdtc3RpcWduaGhnaXVlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAyODUsImV4cCI6MjExMTgwNjI4NX0.oBaUEP4stEdZ8F6tKNmMNgFp_kiSzbG68s68z_sNfLg';
 var sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 function $(i){return document.getElementById(i)}
@@ -474,7 +508,7 @@ function isOwnerUser(u){return !!u&&u.role==='admin'&&(u.email||'').toLowerCase(
 function norm(s){return String(s==null?'':s).trim().replace(/\s+/g,' ').toUpperCase()}
 function dpart(s){return String(s||'').slice(0,10)}
 function readSnap(){return{license_no:val('no').trim(),tin:val('tin').trim(),owner:val('owner').trim(),biz:val('biz').trim(),type:val('type').trim(),issue:val('issue')||null,expiry:val('expiry')||null}}
-function sameLicense(r,s){return !!r&&!!s&&norm(r.license_no)===norm(s.license_no)&&norm(r.tin)===norm(s.tin)&&norm(r.owner)===norm(s.owner)&&norm(r.biz)===norm(s.biz)&&norm(r.type)===norm(s.type)&&dpart(r.issue)===dpart(s.issue)&&dpart(r.expiry)===dpart(s.expiry)}
+function sameLicense(r,s){return !!r&&!!s&&norm(r.license_no)===norm(s.license_no)&&tinDigits(r.tin)===tinDigits(s.tin)&&norm(r.owner)===norm(s.owner)&&norm(r.biz)===norm(s.biz)&&norm(r.type)===norm(s.type)&&dpart(r.issue)===dpart(s.issue)&&dpart(r.expiry)===dpart(s.expiry)}
 function findUserObj(u){return typeof u==='string'?(P.find(function(x){return x.id===u})||(prof&&prof.id===u?prof:null)):u}
 function hasCustomPrice(u){var obj=findUserObj(u);if(!obj||obj.license_price==null||obj.license_price==='')return false;var c=Number(obj.license_price);return Number.isFinite(c)&&c>=0}
 function defaultUserPrice(u){var obj=findUserObj(u);return obj&&obj.pay_later?cfg.later:cfg.price}
@@ -532,6 +566,7 @@ async function doSave(gateInfo){
   if(prof.status==='blocked')throw new Error('Your account is blocked until your payment is confirmed.');
   if(!isAdmin()&&!(gateInfo&&gateInfo.ok))throw new Error('Payment is required before saving or downloading a license.');
   var snap=gateInfo&&gateInfo.snap?gateInfo.snap:readSnap();
+  validateTin(snap.tin);
   if(gateInfo&&gateInfo.existing)return true;
   var row={license_no:snap.license_no,tin:snap.tin,owner:snap.owner,biz:snap.biz,type:snap.type,issue:snap.issue||null,expiry:snap.expiry||null,hc:hc};
   if(isAdmin()&&$('forU').value)row.user_id=$('forU').value;
@@ -987,6 +1022,7 @@ window.addEventListener('pagehide',function(){hideS(true)});
 async function gate(snap){
   if(!me||!prof)throw new Error('Please sign in first.');
   if(!snap.license_no||!snap.owner)throw new Error('Fill in the license number and the name first.');
+  validateTin(snap.tin);
   // Refresh profile and pricing on every download so role/pay-later/block changes apply immediately.
   var p=await sb.from('profiles').select('*').eq('id',me.id).maybeSingle();
   if(p.error)throw new Error('Could not verify your account. Check your internet and try again.');
