@@ -391,7 +391,7 @@ function capture(){
       scale:3,backgroundColor:'#ffffff',useCORS:true,logging:false,
       width:794,height:1122,windowWidth:1280,scrollX:0,scrollY:0,
       onclone:function(d){
-        // draw the sheet alone, at full size, with no screen scaling
+        // Keep the watermark on-screen only; exports render the license clean at full size.
         var sh=d.querySelector('.sheet'),b=d.body;
         b.innerHTML='';b.style.cssText='margin:0;padding:0;background:#fff;display:block';
         d.documentElement.style.cssText='padding:0';
@@ -943,8 +943,8 @@ $('lb').onclick=async function(){var email=$('lu').value.trim(),pw=$('lp').value
   }catch(e){lm('Connection problem. Check your internet.')}
   $('lb').disabled=false};
 ['lu','lp','ln'].forEach(function(i){$(i).addEventListener('keydown',function(e){if(e.key==='Enter')$('lb').click()})});
-function setWm(u){var t='ON PROGRESS';
-  var svg='<svg xmlns="http://www.w3.org/2000/svg" width="380" height="230"><text x="190" y="115" transform="rotate(-28 190 115)" text-anchor="middle" font-family="Arial" font-size="24" font-weight="700" fill="#14202e" fill-opacity="0.2">'+t+'</text></svg>';
+function setWm(u){var t='online sample';
+  var svg='<svg xmlns="http://www.w3.org/2000/svg" width="300" height="190"><text x="150" y="95" transform="rotate(-28 150 95)" text-anchor="middle" font-family="Arial" font-size="30" font-weight="800" letter-spacing="1" fill="#b30d2f" fill-opacity="0.38" stroke="#ffffff" stroke-opacity="0.65" stroke-width="1.5" paint-order="stroke fill">'+t+'</text></svg>';
   $('wm').style.backgroundImage='url("data:image/svg+xml,'+encodeURIComponent(svg)+'")'}
 var signingOut=false;
 function clearAuthStorage(){
