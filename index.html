@@ -96,6 +96,8 @@ body:not(.in) .app{display:none}body.in #login{display:none}
 #login button{width:100%;margin-top:6px}
 .who{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:0 0 10px;font-size:13px;color:var(--mute)}.who button{padding:4px 10px;font-size:12px}
 .wm{position:absolute;inset:0;z-index:5;pointer-events:none;background-repeat:repeat}
+body.editing-license .sheet::after{content:"ADMIN EDITING COPY - NOT FINAL";position:absolute;z-index:6;inset:0;display:flex;align-items:center;justify-content:center;transform:rotate(-28deg);color:rgba(164,0,28,.3);-webkit-text-stroke:1px rgba(255,255,255,.72);text-shadow:0 1px 3px rgba(0,0,0,.28);font:800 42px/1 Arial,sans-serif;letter-spacing:.04em;text-align:center;white-space:nowrap;pointer-events:none}
+.edit-notice{color:#ffd166;background:rgba(245,184,46,.12);border:1px solid rgba(245,184,46,.55);border-radius:6px;padding:8px 10px;margin:8px 0}
 .sheet,.sheet *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.sheet img{pointer-events:none;-webkit-user-drag:none}
 #fit.hide{filter:blur(30px);opacity:.15}
 @media print{html{display:none!important}}
@@ -142,6 +144,7 @@ body:not(.in) .app{display:none}body.in #login{display:none}
 @media (max-width:600px){.ub-stats{grid-template-columns:1fr}}
 .uprice{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.uprice input{width:92px;margin:0;padding:4px 7px;font-size:12px}.uprice button{padding:4px 8px;font-size:12px;margin:0}.ucust{font-size:11px;color:#ffd166;display:block;margin-top:2px}
 td small{color:var(--mute)}td button{margin-right:4px}
+#loginActivityRows td:first-child{white-space:normal;min-width:190px}#loginActivityRows td:first-child small{display:block;overflow-wrap:anywhere}
 body.av .app{display:block}body.av form#f,body.av #fit,body.av #reg{display:none}body:not(.av) #adm{display:none}
 #pw{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(5,10,15,.78);padding:20px}
 #pw .lc{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:22px;width:100%;max-width:360px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}
@@ -211,8 +214,10 @@ body.av .app{display:block}body.av form#f,body.av #fit,body.av #reg{display:none
   </fieldset>
 
 
+  <p class="hint edit-notice" id="editNotice" style="display:none" role="status" aria-live="polite"></p>
   <div class="btns">
     <button type="button" id="save">Save to register</button>
+    <button type="button" class="alt" id="cancelEdit" style="display:none">Cancel edit</button>
     <button type="button" class="alt" id="regen">Generate new QR code</button>
     <div class="dl">
       <button type="button" id="dlpdf">Download PDF</button>
@@ -265,9 +270,13 @@ body.av .app{display:block}body.av form#f,body.av #fit,body.av #reg{display:none
 </div></div></div>
 <section class="reg" id="reg"><h2>Monthly record</h2>
 <div class="regbar"><label>Month<select id="rm"></select></label><div id="rc" class="rc"></div><button type="button" class="alt" id="csv">Export CSV</button></div>
-<div class="tw"><table><thead><tr><th>#</th><th>Name</th><th>Business</th><th>License no.</th><th>Issued</th><th>By</th><th>Status</th></tr></thead><tbody id="rb"></tbody></table></div>
+<div class="tw"><table><thead><tr><th>#</th><th>Name</th><th>Business</th><th>License no.</th><th>Issued</th><th>By</th><th>Status</th><th id="rbEditHead" style="display:none">Action</th></tr></thead><tbody id="rb"></tbody></table></div>
 <p id="re" class="hint"></p></section>
 <section class="reg adm" id="adm"><div class="admtop"><h2>Admin dashboard</h2><button type="button" class="alt" id="backLic">&larr; Back to licenses</button></div>
+<h3>Recent logins</h3>
+<div class="regbar"><p class="hint" style="margin:0;flex:1 1 280px">Successful sign-ins from the last 24 hours. Refreshes every minute; each entry expires 24 hours after sign-in.</p><button type="button" class="alt" id="loginActivityRefresh">Refresh</button></div>
+<div class="tw"><table><thead><tr><th>User</th><th>Signed in</th><th>Expires</th></tr></thead><tbody id="loginActivityRows"></tbody></table></div>
+<p class="hint" id="loginActivityStatus" role="status" aria-live="polite"></p>
 <div class="cards" id="cards"></div>
 <h3>Licenses per month</h3><div class="tw"><table><thead><tr><th>Month</th><th>Licenses</th><th>Revenue (TZS)</th></tr></thead><tbody id="mb"></tbody></table></div>
 <h3>Report month<span id="rmlbl" style="font-weight:400;color:var(--mute)"></span></h3><div class="regbar"><label>Month<select id="arm"></select></label><button type="button" class="alt" id="arimg">Download monthly report (image)</button></div><p class="hint" id="arReady"></p>
@@ -391,8 +400,9 @@ function capture(){
       scale:3,backgroundColor:'#ffffff',useCORS:true,logging:false,
       width:794,height:1122,windowWidth:1280,scrollX:0,scrollY:0,
       onclone:function(d){
-        // draw the sheet alone, at full size, with no screen scaling
+        // Keep the watermark on-screen only; exports render the license clean at full size.
         var sh=d.querySelector('.sheet'),b=d.body;
+        b.classList.remove('editing-license');
         b.innerHTML='';b.style.cssText='margin:0;padding:0;background:#fff;display:block';
         d.documentElement.style.cssText='padding:0';
         sh.style.boxShadow='none';var w=sh.querySelector('.wm');if(w)w.remove();b.appendChild(sh);
@@ -488,7 +498,12 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
   window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 }
 
-document.getElementById('reset').onclick=function(){inputs.forEach(function(i){i.value=defaults[i.dataset.k]});if(tinInput)tinInput.value=formatTin(tinInput.value);auto.checked=true;hc=newHc();document.getElementById('ready').textContent='';document.getElementById('msg').textContent='';render()};
+document.getElementById('reset').onclick=function(){
+  if(editSaveLock)return;
+  if(editingLicense&&licenseEditChanged()&&!window.confirm('Reset the sample and discard your unsaved license edits?'))return;
+  editingLicense=null;syncLicenseEditUI();
+  inputs.forEach(function(i){i.value=defaults[i.dataset.k]});if(tinInput)tinInput.value=formatTin(tinInput.value);auto.checked=true;hc=newHc();document.getElementById('ready').textContent='';document.getElementById('msg').textContent='';render();
+};
 var SB_URL='https://frlrbagmstiqgnhhgiue.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZybHJiYWdtc3RpcWduaGhnaXVlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAyODUsImV4cCI6MjExMTgwNjI4NX0.oBaUEP4stEdZ8F6tKNmMNgFp_kiSzbG68s68z_sNfLg';
 var sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 function $(i){return document.getElementById(i)}
@@ -500,10 +515,23 @@ function mk(s){var d=new Date(s);return d.getFullYear()+'-'+pad(d.getMonth()+1)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function fmt(n){return Number(n||0).toLocaleString('en-US')}
 var me=null,prof=null,lic=[],bills=[],P=[],AB=[],PY=[],pmap={},cfg={price:6000,later:10000,size:5};
-var paidOrder=null,activePayCancel=null;
-var LIC_COLS='id,user_id,license_no,tin,owner,biz,type,issue,expiry,owed,settled';
+var loginActivity=[],loginActivityError='',loginActivityRequest=0,loginActivityRefreshTimer=null;
+var paidOrder=null,activePayCancel=null,editingLicense=null,editSaveLock=false;
+var LIC_COLS='id,user_id,license_no,tin,owner,biz,type,issue,expiry,hc,owed,settled';
 var OWNER='255djackson@gmail.com';
 function isAdmin(){return !!prof&&prof.role==='admin'&&!!me&&(me.email||'').toLowerCase()===OWNER}
+function syncLicenseEditUI(){
+  var active=!!editingLicense&&isAdmin();
+  if(editingLicense&&!active)editingLicense=null;
+  document.body.classList.toggle('editing-license',active);
+  $('save').textContent=active?'Save changes':'Save to register';
+  $('cancelEdit').style.display=active?'':'none';
+  $('editNotice').style.display=active?'block':'none';
+  $('editNotice').textContent=active?'Editing saved license '+(editingLicense.license_no||'')+'. Save changes updates this record, not a duplicate. The register stores license number, TIN, owner, business, type, dates, and QR token; other preview fields remain as entered. The visible watermark covers the preview and QR; exports remain clean.':'';
+  $('forU').disabled=active;
+  $('rbEditHead').style.display=isAdmin()?'':'none';
+  setWm(active);
+}
 function isOwnerUser(u){return !!u&&u.role==='admin'&&(u.email||'').toLowerCase()===OWNER}
 function norm(s){return String(s==null?'':s).trim().replace(/\s+/g,' ').toUpperCase()}
 function dpart(s){return String(s||'').slice(0,10)}
@@ -526,7 +554,7 @@ function applySettings(rows){
     if(r.key==='batch_size')cfg.size=v;
   });
 }
-function syncRoleUI(){if(!me||!prof)return;$('who').textContent=(prof.full_name||me.email)+(isAdmin()?' (admin)':'');$('admBtn').style.display=isAdmin()?'inline-block':'none';$('save').style.display=isAdmin()?'':'none';if(!isAdmin())document.body.classList.remove('av')}
+function syncRoleUI(){if(!me||!prof){syncLicenseEditUI();return}$('who').textContent=(prof.full_name||me.email)+(isAdmin()?' (admin)':'');$('admBtn').style.display=isAdmin()?'inline-block':'none';$('save').style.display=isAdmin()?'':'none';if(!isAdmin())document.body.classList.remove('av');syncLicenseEditUI()}
 var sel=$('rm');
 function lm(t,ok){var e=$('lmsg');e.textContent=t||'';e.className='lmsg'+(ok?' ok':'')}
 // ---- data ----
@@ -552,6 +580,8 @@ async function refresh(){
     var y=await sb.from('payments').select('*').order('created_at',{ascending:false}).limit(500);
     if(!me||me.id!==uid)return;
     PY=y.data||[];
+    await loadLoginActivity();
+    if(!me||me.id!==uid)return;
   }
   syncRoleUI();
   fillFor();
@@ -561,12 +591,38 @@ function fillFor(){var el=$('forU'),fs=$('fsFor'),keep=el.value;
   fs.style.display=isAdmin()?'':'none';if(!isAdmin())return;
   el.innerHTML='<option value="">Myself (admin)</option>'+P.filter(function(u){return u.id!==me.id}).map(function(u){return '<option value="'+u.id+'">'+esc(u.full_name||u.email)+(u.pay_later?' — pays at month end':'')+(u.status==='blocked'?' — blocked':'')+'</option>'}).join('');
   if(keep)el.value=keep}
+async function saveEditedLicense(snap){
+  if(!isAdmin()||!editingLicense)throw new Error('Only the administrator can edit a saved license.');
+  if(editSaveLock)throw new Error('This license is already being saved. Please wait.');
+  if(!snap.license_no||!snap.owner)throw new Error('Fill in the license number and the name first.');
+  var edit=editingLicense;
+  var changes={license_no:snap.license_no,tin:snap.tin,owner:snap.owner,biz:snap.biz,type:snap.type,issue:snap.issue||null,expiry:snap.expiry||null,hc:hc};
+  var controls=form.querySelectorAll('[data-k],#auto,#regen,#reset,#dlpdf,#dlpng');
+  editSaveLock=true;
+  Array.prototype.forEach.call(controls,function(el){el.dataset.editLockDisabled=el.disabled?'1':'0';el.disabled=true});
+  $('save').disabled=true;$('cancelEdit').disabled=true;
+  try{
+    var result=await sb.from('licenses').update(changes).eq('id',edit.id).select(LIC_COLS).maybeSingle();
+    if(result.error){
+      if(result.error.code==='23505')throw new Error('That license number is already used by another record. Choose a different number.');
+      throw new Error(result.error.message||'Could not update the saved license.');
+    }
+    if(!result.data)throw new Error('The selected license could not be updated. It may have been removed or your admin permission has changed.');
+    if(editingLicense&&editingLicense.id===edit.id){editingLicense=null;syncLicenseEditUI()}
+    await refresh();
+    return true;
+  }finally{
+    Array.prototype.forEach.call(controls,function(el){if(Object.prototype.hasOwnProperty.call(el.dataset,'editLockDisabled')){el.disabled=el.dataset.editLockDisabled==='1';delete el.dataset.editLockDisabled}});
+    $('save').disabled=false;$('cancelEdit').disabled=false;editSaveLock=false;
+  }
+}
 async function doSave(gateInfo){
   if(!me||!prof)throw new Error('Please sign in first.');
   if(prof.status==='blocked')throw new Error('Your account is blocked until your payment is confirmed.');
   if(!isAdmin()&&!(gateInfo&&gateInfo.ok))throw new Error('Payment is required before saving or downloading a license.');
   var snap=gateInfo&&gateInfo.snap?gateInfo.snap:readSnap();
   validateTin(snap.tin);
+  if(editingLicense)return saveEditedLicense(snap);
   if(gateInfo&&gateInfo.existing)return true;
   var row={license_no:snap.license_no,tin:snap.tin,owner:snap.owner,biz:snap.biz,type:snap.type,issue:snap.issue||null,expiry:snap.expiry||null,hc:hc};
   if(isAdmin()&&$('forU').value)row.user_id=$('forU').value;
@@ -587,7 +643,21 @@ async function doSave(gateInfo){
   if(paidOrder&&norm(paidOrder.license_no)===norm(snap.license_no))paidOrder=null;
   await refresh();return true;
 }
-$('save').onclick=function(){var m=$('msg');if(!isAdmin()){m.textContent='Only the administrator can save without payment.';return}doSave({ok:true,mode:'admin',snap:readSnap(),existing:false}).then(function(){var u=$('forU');m.textContent=u.value?'Saved for '+u.options[u.selectedIndex].text.split(' — ')[0]+'.':'Saved to the database.'}).catch(function(e){m.textContent=e.message})};
+$('save').onclick=function(){
+  var m=$('msg');if(!isAdmin()){m.textContent='Only the administrator can save without payment.';return}
+  var wasEditing=!!editingLicense,editedNo=wasEditing?editingLicense.license_no:'',u=$('forU'),target=u.value;
+  $('save').disabled=true;
+  doSave({ok:true,mode:'admin',snap:readSnap(),existing:false}).then(function(){
+    if(wasEditing)m.textContent='Updated '+editedNo+' in the monthly record.';
+    else m.textContent=target&&u.selectedIndex>=0?'Saved for '+u.options[u.selectedIndex].text.split(' — ')[0]+'.':'Saved to the database.';
+  }).catch(function(e){m.textContent=e.message}).finally(function(){$('save').disabled=false});
+};
+$('cancelEdit').onclick=function(){
+  if(!editingLicense||editSaveLock)return;
+  if(licenseEditChanged()&&!window.confirm('Discard your unsaved changes to this license?'))return;
+  var before=editingLicense.before;editingLicense=null;restoreFormState(before);syncLicenseEditUI();
+  $('msg').textContent='Edit cancelled. No changes were made to the database.';
+};
 // ---- my licenses ----
 function drawBlk(){var b=$('blk');if(!prof){b.style.display='none';return}
   var p=userPrice(prof);
@@ -602,12 +672,64 @@ function licStatus(r){var owed=Number(r.owed)||0;
   if(isAdmin()&&r.user_id===me.id)return '<span class="pill ok">Admin</span>';
   return '<span class="pill ok">Paid</span>'}
 function monthRows(m){return lic.filter(function(r){return mk(r.made_at)===m})}
+function captureFormState(){var values={};inputs.forEach(function(i){values[i.dataset.k]=i.value});return{values:values,auto:auto.checked,hc:hc,forUser:$('forU').value}}
+function restoreFormState(s){
+  if(!s)return;
+  inputs.forEach(function(i){if(Object.prototype.hasOwnProperty.call(s.values,i.dataset.k))i.value=s.values[i.dataset.k]});
+  if(tinInput)tinInput.value=formatTin(tinInput.value);
+  auto.checked=!!s.auto;hc=s.hc||newHc();$('forU').value=s.forUser||'';
+  $('ready').textContent='';render();
+}
+function currentEditValues(){var s=readSnap();return{license_no:s.license_no,tin:s.tin,owner:s.owner,biz:s.biz,type:s.type,issue:s.issue,expiry:s.expiry,hc:hc}}
+function licenseEditChanged(){
+  if(!editingLicense||!editingLicense.original)return false;
+  var now=currentEditValues(),old=editingLicense.original;
+  return Object.keys(now).some(function(k){return String(now[k]||'')!==String(old[k]||'')});
+}
+function setEditField(k,value){
+  var el=form.querySelector('[data-k="'+k+'"]');if(!el)return;
+  var v=value==null?'':String(value);
+  if(el.tagName==='SELECT'&&v){
+    var found=false;Array.prototype.forEach.call(el.options,function(o){if(o.value===v)found=true});
+    if(!found){var opt=document.createElement('option');opt.value=v;opt.textContent=v;opt.dataset.editOnly='1';el.appendChild(opt)}
+  }
+  el.value=v;
+}
+function editLicense(id){
+  if(!isAdmin()||editSaveLock)return;
+  var row=lic.find(function(r){return r.id===id});
+  if(!row){$('msg').textContent='This license is no longer available. Refresh the monthly record and try again.';return}
+  if(editingLicense&&editingLicense.id===row.id){form.scrollIntoView({behavior:'smooth',block:'start'});return}
+  if(editingLicense&&licenseEditChanged()&&!window.confirm('Discard your unsaved changes and load another license?'))return;
+  var before=editingLicense?editingLicense.before:captureFormState(),issue=dpart(row.issue),expiry=dpart(row.expiry);
+  setEditField('no',row.license_no);setTinValue(row.tin,tinDigits(row.tin).length);
+  setEditField('owner',row.owner);setEditField('biz',row.biz);setEditField('type',row.type);
+  setEditField('issue',issue);setEditField('expiry',expiry);
+  auto.checked=!!(issue&&expiry&&plusYear(issue)===expiry);
+  hc=String(row.hc||'')||newHc();
+  $('forU').value=row.user_id===me.id?'':String(row.user_id||'');
+  editingLicense={id:row.id,user_id:row.user_id,license_no:String(row.license_no||''),before:before,original:null};
+  editingLicense.original=currentEditValues();
+  $('ready').textContent='';render();syncLicenseEditUI();
+  $('msg').textContent='Loaded '+(row.license_no||'saved license')+' from the monthly record. Edit the stored details, then save changes.';
+  form.scrollIntoView({behavior:'smooth',block:'start'});
+}
+$('rb').addEventListener('click',function(e){
+  var btn=e.target.closest&&e.target.closest('button[data-edit-license]');
+  if(!btn||!isAdmin())return;
+  editLicense(btn.dataset.editLicense);
+});
 function drawReg(keep){var months={};lic.forEach(function(r){var m=mk(r.made_at);months[m]=(months[m]||0)+1});
-  var ks=Object.keys(months).sort().reverse(),cur=keep||today().slice(0,7);if(ks.indexOf(cur)<0)ks.unshift(cur);
+  var ks=Object.keys(months).sort().reverse(),cur=keep||today().slice(0,7),admin=isAdmin();if(ks.indexOf(cur)<0)ks.unshift(cur);
   sel.innerHTML=ks.map(function(k){return '<option value="'+k+'"'+(k===cur?' selected':'')+'>'+mlabel(k)+' ('+(months[k]||0)+')</option>'}).join('');
   var rows=monthRows(cur),due=0;rows.forEach(function(r){var o=Number(r.owed)||0;if(o>0&&!r.settled)due+=o});
   $('rc').textContent=rows.length+(rows.length===1?' license':' licenses')+' in '+mlabel(cur)+(due>0?' — Month-end total: TZS '+fmt(due):'');
-  $('rb').innerHTML=rows.map(function(r,i){return '<tr><td>'+(i+1)+'</td><td>'+esc(r.owner)+'</td><td>'+esc(r.biz)+'</td><td>'+esc(r.license_no)+'</td><td>'+esc(r.issue)+'</td><td>'+esc(pmap[r.user_id]||(r.user_id===me.id?'me':''))+'</td><td>'+licStatus(r)+'</td></tr>'}).join('');
+  $('rbEditHead').style.display=admin?'':'none';
+  $('rb').innerHTML=rows.map(function(r,i){
+    var html='<tr><td>'+(i+1)+'</td><td>'+esc(r.owner)+'</td><td>'+esc(r.biz)+'</td><td>'+esc(r.license_no)+'</td><td>'+esc(r.issue)+'</td><td>'+esc(pmap[r.user_id]||(r.user_id===me.id?'me':''))+'</td><td>'+licStatus(r)+'</td>';
+    if(admin)html+='<td><button type="button" class="alt" data-edit-license="'+esc(r.id)+'" aria-label="Edit license '+esc(r.license_no)+'">Edit</button></td>';
+    return html+'</tr>';
+  }).join('');
   $('re').textContent=rows.length?'':'No licenses for this month yet.'}
 sel.onchange=function(){drawReg(sel.value)};
 $('csv').onclick=function(){var q=function(s){return '"'+String(s==null?'':s).replace(/"/g,'""')+'"'};
@@ -615,7 +737,54 @@ $('csv').onclick=function(){var q=function(s){return '"'+String(s==null?'':s).re
   monthRows(sel.value).forEach(function(r,i){out.push([i+1,q(r.owner),q(r.biz),q(r.tin),q(r.license_no),q(r.type),r.issue,r.expiry,q(pmap[r.user_id]||'')].join(','))});
   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out.join('\n')],{type:'text/csv'}));a.download='licenses-'+sel.value+'.csv';a.click()};
 // ---- admin ----
-function drawAdmin(){var cm=today().slice(0,7),cnt={},ow={},pc={},pa={},mo={},bm={},rev=0,np=0,owedTot=0;
+function loginDate(value){var d=new Date(value);return Number.isFinite(d.getTime())?d.toLocaleString():String(value||'')}
+async function loadLoginActivity(){
+  if(!me||!isAdmin()){loginActivity=[];loginActivityError='';drawLoginActivity();return}
+  var uid=me.id,request=++loginActivityRequest,result;
+  try{
+    result=await sb.from('login_activity').select('id,user_id,email,full_name,logged_in_at,expires_at').order('logged_in_at',{ascending:false}).limit(1000);
+  }catch(e){result={data:null,error:e}}
+  if(!me||me.id!==uid||request!==loginActivityRequest)return;
+  if(result.error){loginActivity=[];loginActivityError=result.error.message||String(result.error)}
+  else{loginActivity=result.data||[];loginActivityError=''}
+  drawLoginActivity();
+}
+function scheduleLoginActivityRefresh(){
+  clearTimeout(loginActivityRefreshTimer);loginActivityRefreshTimer=null;
+  if(!isAdmin()||!document.body.classList.contains('av'))return;
+  var next=Infinity;
+  loginActivity.forEach(function(row){var t=Date.parse(row.expires_at);if(Number.isFinite(t)&&t<next)next=t});
+  var delay=Number.isFinite(next)?Math.max(250,next-Date.now()+100):60*1000;
+  loginActivityRefreshTimer=setTimeout(function(){loginActivityRefreshTimer=null;loadLoginActivity()},Math.min(delay,60*1000));
+}
+function drawLoginActivity(){
+  var body=$('loginActivityRows'),status=$('loginActivityStatus');if(!body||!status)return;
+  if(!isAdmin()){
+    body.innerHTML='';status.textContent='';scheduleLoginActivityRefresh();return;
+  }
+  if(loginActivityError){
+    body.innerHTML='<tr><td colspan="3">Login activity could not be loaded.</td></tr>';
+    status.textContent='Could not load recent logins: '+loginActivityError;
+  }else if(!loginActivity.length){
+    body.innerHTML='<tr><td colspan="3">No successful sign-ins recorded in the last 24 hours.</td></tr>';
+    status.textContent='';
+  }else{
+    body.innerHTML=loginActivity.map(function(row){
+      var name=String(row.full_name||'').trim(),email=String(row.email||'').trim();
+      var user=name?esc(name):esc(email||'Unknown user');
+      if(name&&email&&name.toLowerCase()!==email.toLowerCase())user+='<br><small>'+esc(email)+'</small>';
+      return '<tr><td>'+user+'</td><td><time datetime="'+esc(row.logged_in_at||'')+'">'+esc(loginDate(row.logged_in_at))+'</time></td><td><time datetime="'+esc(row.expires_at||'')+'">'+esc(loginDate(row.expires_at))+'</time></td></tr>';
+    }).join('');
+    status.textContent='Showing '+loginActivity.length+' successful sign-in'+(loginActivity.length===1?'':'s')+' from the last 24 hours. Times are shown in your local time.';
+  }
+  scheduleLoginActivityRefresh();
+}
+$('loginActivityRefresh').onclick=async function(){
+  if(!isAdmin())return;
+  var btn=$('loginActivityRefresh');btn.disabled=true;
+  try{await loadLoginActivity()}finally{btn.disabled=false}
+};
+function drawAdmin(){drawLoginActivity();var cm=today().slice(0,7),cnt={},ow={},pc={},pa={},mo={},bm={},rev=0,np=0,owedTot=0;
   lic.forEach(function(r){cnt[r.user_id]=(cnt[r.user_id]||0)+1;if(r.owed>0&&!r.settled){ow[r.user_id]=(ow[r.user_id]||0)+Number(r.owed);owedTot+=Number(r.owed)}var m=mk(r.made_at);mo[m]=(mo[m]||0)+1});
   PY.forEach(function(y){if(y.status==='completed'){var m=mk(y.created_at);bm[m]=(bm[m]||0)+Number(y.amount);pc[y.user_id]=(pc[y.user_id]||0)+1;pa[y.user_id]=(pa[y.user_id]||0)+Number(y.amount);rev+=Number(y.amount);np++}});
   var C=[['Licenses this month',mo[cm]||0],['All licenses',lic.length],['Users',P.length],['Paid licenses',np],['Revenue (TZS)',fmt(rev)],['Month-end owed (TZS)',fmt(owedTot)]];
@@ -926,8 +1095,8 @@ $('cpu').onchange=syncCpuInput;
 $('cpb').onclick=async function(){if(!isAdmin())return;var b=$('cpb');b.disabled=true;try{await saveUserPrice($('cpu').value,$('cpv').value)}finally{b.disabled=false}};
 $('cpc').onclick=async function(){if(!isAdmin())return;var b=$('cpc');b.disabled=true;try{await saveUserPrice($('cpu').value,'')}finally{b.disabled=false}};
 $('cpv').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();$('cpb').click()}});
-$('admBtn').onclick=function(){if(!isAdmin())return;document.body.classList.add('av');fillArm();window.scrollTo(0,0)};
-$('backLic').onclick=function(){document.body.classList.remove('av');fit()};
+$('admBtn').onclick=function(){if(!isAdmin())return;document.body.classList.add('av');fillArm();drawLoginActivity();window.scrollTo(0,0)};
+$('backLic').onclick=function(){document.body.classList.remove('av');clearTimeout(loginActivityRefreshTimer);loginActivityRefreshTimer=null;fit()};
 // ---- sign in / sign up ----
 var mode='in';
 function setMode(m){mode=m;$('lnw').style.display=m==='up'?'block':'none';$('lb').textContent=m==='up'?'Create account':'Sign in';$('tabIn').classList.toggle('on',m==='in');$('tabUp').classList.toggle('on',m==='up');$('lsub').textContent=m==='up'?'Create your account to continue.':'Sign in to continue';lm('')}
@@ -943,9 +1112,19 @@ $('lb').onclick=async function(){var email=$('lu').value.trim(),pw=$('lp').value
   }catch(e){lm('Connection problem. Check your internet.')}
   $('lb').disabled=false};
 ['lu','lp','ln'].forEach(function(i){$(i).addEventListener('keydown',function(e){if(e.key==='Enter')$('lb').click()})});
-function setWm(u){var t='ON PROGRESS';
-  var svg='<svg xmlns="http://www.w3.org/2000/svg" width="380" height="230"><text x="190" y="115" transform="rotate(-28 190 115)" text-anchor="middle" font-family="Arial" font-size="24" font-weight="700" fill="#14202e" fill-opacity="0.2">'+t+'</text></svg>';
-  $('wm').style.backgroundImage='url("data:image/svg+xml,'+encodeURIComponent(svg)+'")'}
+function setWm(editing){
+  var svg=editing
+    ?'<svg xmlns="http://www.w3.org/2000/svg" width="340" height="220"><text x="170" y="105" transform="rotate(-28 170 105)" text-anchor="middle" font-family="Arial" font-size="36" font-weight="800" letter-spacing="1" fill="#a00020" fill-opacity="0.68" stroke="#ffffff" stroke-opacity="0.86" stroke-width="2" paint-order="stroke fill">EDITING COPY</text><text x="170" y="151" transform="rotate(-28 170 151)" text-anchor="middle" font-family="Arial" font-size="19" font-weight="800" letter-spacing="2" fill="#a00020" fill-opacity="0.65" stroke="#ffffff" stroke-opacity="0.82" stroke-width="1.5" paint-order="stroke fill">NOT FINAL</text></svg>'
+    :'<svg xmlns="http://www.w3.org/2000/svg" width="300" height="190"><text x="150" y="95" transform="rotate(-28 150 95)" text-anchor="middle" font-family="Arial" font-size="30" font-weight="800" letter-spacing="1" fill="#b30d2f" fill-opacity="0.38" stroke="#ffffff" stroke-opacity="0.65" stroke-width="1.5" paint-order="stroke fill">online sample</text></svg>';
+  $('wm').style.backgroundImage='url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
+  $('wm').style.backgroundSize=editing?'340px 220px':'300px 190px';
+}
+function recordLoginActivity(){
+  return sb.rpc('record_login_activity').then(function(r){
+    if(r.error){console.warn('Could not record successful sign-in:',r.error.message);return false}
+    return true;
+  }).catch(function(e){console.warn('Could not record successful sign-in:',e);return false});
+}
 var signingOut=false;
 function clearAuthStorage(){
   [window.localStorage,window.sessionStorage].forEach(function(st){
@@ -983,14 +1162,15 @@ async function begin(user){me=user;paidOrder=null;await refresh();
   if(!me||me.id!==user.id||signingOut)return;
   if(!prof){await doSignOut('Your profile could not be loaded. Please sign in again.');return}
   syncRoleUI();
-  $('lp').value='';setWm(me.email);document.body.classList.add('in');
+  $('lp').value='';setWm(false);document.body.classList.add('in');
   if(location.hash.indexOf('access_token')>-1)history.replaceState(null,'',location.pathname+location.search);
   fit();idle()}
 function leave(){
-  clearTimeout(it);
+  clearTimeout(it);clearTimeout(loginActivityRefreshTimer);loginActivityRefreshTimer=null;loginActivityRequest++;loginActivity=[];loginActivityError='';
   if(activePayCancel){var c=activePayCancel;activePayCancel=null;try{c()}catch(e){}}
   Object.keys(lastBlobUrls).forEach(function(k){try{URL.revokeObjectURL(lastBlobUrls[k])}catch(e){}delete lastBlobUrls[k]});
-  me=null;prof=null;lic=[];bills=[];P=[];AB=[];PY=[];pmap={};paidOrder=null;
+  me=null;prof=null;lic=[];bills=[];P=[];AB=[];PY=[];pmap={};paidOrder=null;editingLicense=null;
+  syncLicenseEditUI();$('save').disabled=false;$('cancelEdit').disabled=false;
   $('who').textContent='';$('admBtn').style.display='none';$('save').style.display='none';$('fsFor').style.display='none';$('forU').value='';
   $('blk').style.display='none';$('msg').textContent='';$('ready').textContent='';$('am').textContent='';$('lp').value='';
   if($('ubReady'))$('ubReady').textContent='';
@@ -999,12 +1179,22 @@ function leave(){
   if($('cpv'))$('cpv').value='';
   if($('ubCardBody'))$('ubCardBody').innerHTML='<div class="ub-empty">Select a user above to preview their monthly bill card.</div>';
   $('rb').innerHTML='';$('ub').innerHTML='';$('bb').innerHTML='';$('mb').innerHTML='';$('cards').innerHTML='';
+  if($('loginActivityRows'))$('loginActivityRows').innerHTML='';if($('loginActivityStatus'))$('loginActivityStatus').textContent='';
   document.body.classList.remove('in','av');
   setMode('in');
 }
 sb.auth.onAuthStateChange(function(ev,s){setTimeout(function(){
   if(signingOut)return;
-  if(s&&s.user){if(!me||me.id!==s.user.id)begin(s.user)}else if(me){leave()}},0)});
+  if(s&&s.user){
+    if(ev==='SIGNED_IN'){
+      recordLoginActivity().then(function(){
+        if(signingOut)return;
+        if(!me||me.id!==s.user.id)begin(s.user);
+        else refresh().catch(function(e){console.warn('Could not refresh after sign-in:',e)});
+      });
+    }else if(!me||me.id!==s.user.id)begin(s.user);
+  }else if(me){leave()}
+},0)});
 $('out').onclick=function(){doSignOut()};
 var it;function idle(){clearTimeout(it);if(me)it=setTimeout(function(){doSignOut('Signed out after 15 minutes of inactivity.')},15*60000)}
 ['click','keydown','touchstart','mousemove'].forEach(function(n){document.addEventListener(n,function(){if(me)idle()})});
@@ -1013,7 +1203,7 @@ function start(){var l=document.querySelector('.logo');if(l)$('lg').src=l.src}
 var fe=$('fit');function hideS(on){fe.classList.toggle('hide',on)}
 window.addEventListener('blur',function(){hideS(true)});
 window.addEventListener('focus',function(){hideS(false)});
-document.addEventListener('visibilitychange',function(){hideS(document.hidden)});
+document.addEventListener('visibilitychange',function(){hideS(document.hidden);if(!document.hidden&&isAdmin()&&document.body.classList.contains('av'))loadLoginActivity()});
 document.addEventListener('keyup',function(e){if(e.key==='PrintScreen'){try{navigator.clipboard.writeText('Screenshots are not allowed')}catch(x){}hideS(true);setTimeout(function(){hideS(false)},1500)}});
 document.addEventListener('keydown',function(e){var k=(e.key||'').toLowerCase();if((e.ctrlKey||e.metaKey)&&(k==='p'||k==='s'))e.preventDefault()});
 document.addEventListener('contextmenu',function(e){if(e.target.closest&&e.target.closest('.sheet'))e.preventDefault()});
