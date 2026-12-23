@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Business License Generator</title>
 <meta name="theme-color" content="#18222d">
+<!-- Supplemental AI-crawler opt-out; robots.txt is the primary crawler signal. Neither can prevent manual copying or noncompliant bots. -->
+<meta name="robots" content="noai, noimageai">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="License Gen">
@@ -863,7 +865,10 @@ async function admAct(t){if(!isAdmin())return;var a=t.dataset.act,m=$('am');t.di
     else if(a==='settle'){r=await sb.rpc('settle_user_month',{uid:t.dataset.u,ym:($('arm').value||today().slice(0,7))});if(!r.error)m.textContent='Marked as settled for '+mlabel($('arm').value||today().slice(0,7))+'.'}
     else if(a==='role'){r=await sb.from('profiles').update({role:t.dataset.v}).eq('id',t.dataset.u)}
     else if(a==='paid'){r=await sb.rpc('mark_bill_paid',{bill:t.dataset.b});if(!r.error)m.textContent='Marked as paid. The user is unblocked when nothing else is unpaid.'}
-    else if(a==='mail'){var f=await fetch(SB_URL+'/functions/v1/send-bill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bill_id:t.dataset.b})});var j=await f.json();m.textContent=j.ok?'Email sent.':'Email not sent: '+j.error}
+    else if(a==='mail'){
+      var f=await sb.functions.invoke('send-bill',{body:{bill_id:t.dataset.b}}),j=f.data||{};
+      m.textContent=f.error?'Email not sent: '+(j.error||f.error.message):j.ok?'Email sent.':'Email not sent: '+(j.error||'Request failed.');
+    }
     if(r&&r.error)throw r.error;await refresh()}
   catch(x){if(a==='pl')t.checked=!t.checked;m.textContent='Error: '+(x.message||x)}t.disabled=false};
 function arMonths(){var s={};lic.forEach(function(r){s[mk(r.made_at)]=1});var ks=Object.keys(s).sort().reverse();var cm=today().slice(0,7);if(ks.indexOf(cm)<0)ks.unshift(cm);return ks}
